@@ -654,7 +654,8 @@
         <a class="nav-item" data-tab="my-apps"><i class="fa-solid fa-paper-plane"></i> Applications</a>
         <a class="nav-item" data-tab="credits"><i class="fa-solid fa-award"></i> My Credits</a>
         <a class="nav-item" data-tab="leaderboard"><i class="fa-solid fa-trophy"></i> Leaderboard</a>
-        <a class="nav-item" data-tab="manage" data-role="manager"><i class="fa-solid fa-list-check"></i> Manage Jobs</a>
+        <a class="nav-item" data-tab="manage" data-role="manager"><i class="fa-solid fa-list-check"></i> Manage
+          Projects</a>
         <a class="nav-item" data-tab="admin" data-role="admin"><i class="fa-solid fa-shield-halved"></i> Admin</a>
       </nav>
 
@@ -701,7 +702,7 @@
               <div class="stat-icon" style="background:#e0e7ff; color:var(--primary)"><i class="fa-solid fa-bolt"></i>
               </div>
               <div class="stat-val" id="d_jobs">0</div>
-              <div class="stat-label">Active Opportunities</div>
+              <div class="stat-label">Active Projects</div>
             </div>
             <div class="stat-card">
               <div class="stat-icon" style="background:#fce7f3; color:var(--secondary)"><i
@@ -998,11 +999,33 @@
     $('goSignup').onclick = () => { $('loginBox').style.display = 'none'; $('signupBox').style.display = 'block'; };
     $('goLogin').onclick = () => { $('signupBox').style.display = 'none'; $('loginBox').style.display = 'block'; };
 
-    $('btnLogin').onclick = () => {
+    $('btnLogin').onclick = async () => {
       const e = $('loginEmail').value.trim(), p = $('loginPass').value;
+
+      // Special check: If Admin is trying to login but not yet in DB (common race condition/first run)
+      if (e === CONFIG.admin.email && p === CONFIG.admin.password && !users[e]) {
+        console.log("Auto-seeding admin on first login attempt...");
+        await DB.saveUser(CONFIG.admin.email, {
+          name: 'Admin User',
+          email: CONFIG.admin.email,
+          role: 'admin',
+          status: 'approved',
+          password: CONFIG.admin.password,
+          profile: {},
+          credits: { experience: 0, exposure: 0, education: 0, history: [] }
+        });
+        // Force local update immediately so login succeeds below (or just set session directly)
+        users[e] = { password: p, name: 'Admin User', role: 'admin' };
+      }
+
       // We rely on the local 'users' cache which is kept up to date by Firestore listeners
       // NOTE: In a real app, you'd use firebase.auth().signInWith...()
       if (users[e] && users[e].password == p) {
+        // CHECK STATUS
+        if (users[e].status === 'pending') {
+          return showToast('Account pending Admin approval.', 'warning');
+        }
+
         session = { email: e, role: users[e].role };
         localStorage.setItem(KS_SESSION, JSON.stringify(session));
         $('loginWrap').style.display = 'none';
@@ -1031,6 +1054,16 @@
 
       try {
         await DB.saveUser(email, newUser);
+
+        // EMAIL TRIGGER: New Manager Request
+        if (role === 'manager') {
+          sendEmail(
+            CONFIG.admin.email,
+            'New Manager Request',
+            `User ${name} (${email}) has requested Manager access.\nPlease login as Admin to approve.`
+          );
+        }
+
         showToast('Account created! Login now.', 'success');
         $('goLogin').click();
       } catch (e) {
@@ -1602,15 +1635,38 @@
     function renderCharts() {
       try {
         // Activity Chart
+        // Activity Chart (Real Data)
+        // 1. Group apps by Month (YYYY-MM)
+        const appsByMonth = {};
+        const months = [];
+
+        // Generate last 6 months labels
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date();
+          d.setMonth(d.getMonth() - i);
+          const key = d.toISOString().slice(0, 7); // YYYY-MM
+          const label = d.toLocaleString('default', { month: 'short' });
+          months.push({ key, label });
+          appsByMonth[key] = 0;
+        }
+
+        // Count apps
+        apps.forEach(a => {
+          const monthKey = a.date.slice(0, 7); // '2025-12-21' -> '2025-12'
+          if (appsByMonth[monthKey] !== undefined) {
+            appsByMonth[monthKey]++;
+          }
+        });
+
         const ctx1 = $('chartActivity').getContext('2d');
         if (charts.activity) charts.activity.destroy();
         charts.activity = new Chart(ctx1, {
           type: 'line',
           data: {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+            labels: months.map(m => m.label),
             datasets: [{
               label: 'Applications',
-              data: [12, 19, 3, 5, 2, 3], // Mock data for demo
+              data: months.map(m => appsByMonth[m.key]),
               borderColor: '#6366f1',
               tension: 0.4
             }]
@@ -1674,6 +1730,29 @@
     };
 
     function renderAdmin() {
+      // Pending Managers
+      const allUsers = Object.values(users);
+      const pendingManagers = allUsers.filter(u => u.role === 'manager' && u.status === 'pending');
+
+      const managersHTML = pendingManagers.length ? `
+        <h4 style="margin-bottom:16px; color:var(--primary)"><i class="fa-solid fa-user-tie"></i> Pending Manager Requests</h4>
+        <div class="stats-grid" style="grid-template-columns:1fr; gap:16px; margin-bottom:32px">
+            ${pendingManagers.map(u => `
+                <div class="card" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:center">
+                    <div>
+                        <div style="font-weight:700">${u.name}</div>
+                        <div class="small muted">${u.email}</div>
+                        <div class="small muted">${u.profile?.title || ''} • ${u.profile?.dept || ''}</div>
+                    </div>
+                    <div style="display:flex; gap:8px">
+                         <button class="btn btn-success" style="padding:6px 12px; font-size:0.8rem; background:var(--success); color:#fff; border:none" onclick="reviewManager('${u.email}', 'approved')">Approve</button>
+                         <button class="btn btn-danger" style="padding:6px 12px; font-size:0.8rem" onclick="reviewManager('${u.email}', 'rejected')">Reject</button>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
+      ` : '';
+
       // Pending Claims
       const pendingClaims = claims.filter(c => c.status === 'Pending');
 
@@ -1689,6 +1768,7 @@
                         <div style="background:#f3f4f6; padding:8px; border-radius:8px; font-size:0.9rem; margin-bottom:8px">
                             <i class="fa-solid fa-quote-left" style="color:#d1d5db"></i>
                             ${esc(c.evidence)}
+                            ${c.attachment ? `<div style="margin-top:4px"><i class="fa-solid fa-paperclip"></i> ${c.attachment}</div>` : ''}
                         </div>
                     </div>
                     <div style="display:flex; flex-direction:column; gap:8px">
@@ -1700,8 +1780,26 @@
         </div>
       ` : '<div class="card"><p class="muted">No pending credit approvals.</p></div>';
 
-      $('adminPending').innerHTML = claimsHTML;
+      $('adminPending').innerHTML = managersHTML + claimsHTML;
     }
+
+    window.reviewManager = async (email, action) => {
+      try {
+        await DB.saveUser(email, { status: action }); // merge update
+
+        // Email User
+        if (action === 'approved') {
+          sendEmail(email, 'Manager Access Approved', 'Your manager account for Flex Talent Place has been approved. You can now login.');
+        } else {
+          sendEmail(email, 'Manager Access Rejected', 'Your request for manager access was declined.');
+        }
+
+        showToast(`User ${action}`, 'success');
+        renderAdmin(); // refresh
+      } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+      }
+    };
 
     window.reviewClaim = async (cid, action) => {
       const claim = claims.find(c => c.id === cid);
