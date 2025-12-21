@@ -13,6 +13,10 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+  <!-- Firebase SDK (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
   <style>
     :root {
       /* Palette: Modern Violet/Blue Theme */
@@ -570,7 +574,8 @@
       <div style="text-align: center; margin-bottom: 24px;">
         <div
           style="width: 60px; height: 60px; background: var(--gradient); border-radius: 16px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 28px; color:#fff;">
-          <i class="fa-solid fa-bolt"></i></div>
+          <i class="fa-solid fa-bolt"></i>
+        </div>
         <h2>Flex Talent Place</h2>
         <p class="muted">Internal Opportunity Marketplace</p>
       </div>
@@ -634,6 +639,8 @@
         <a class="nav-item active" data-tab="dashboard"><i class="fa-solid fa-chart-pie"></i> Dashboard</a>
         <a class="nav-item" data-tab="marketplace"><i class="fa-solid fa-briefcase"></i> Marketplace</a>
         <a class="nav-item" data-tab="my-apps"><i class="fa-solid fa-paper-plane"></i> Applications</a>
+        <a class="nav-item" data-tab="credits"><i class="fa-solid fa-award"></i> My Credits</a>
+        <a class="nav-item" data-tab="leaderboard"><i class="fa-solid fa-trophy"></i> Leaderboard</a>
         <a class="nav-item" data-tab="manage" data-role="manager"><i class="fa-solid fa-list-check"></i> Manage Jobs</a>
         <a class="nav-item" data-tab="admin" data-role="admin"><i class="fa-solid fa-shield-halved"></i> Admin</a>
       </nav>
@@ -724,6 +731,73 @@
           </div>
         </div>
 
+        <!-- Credits View -->
+        <div id="view-credits" class="view-section">
+          <div class="stats-grid">
+            <div class="stat-card" style="border-left: 4px solid var(--primary)">
+              <div class="stat-label">Experience</div>
+              <div class="stat-val" id="c_exp">0</div>
+              <div class="small muted">Points from Projects</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--secondary)">
+              <div class="stat-label">Exposure</div>
+              <div class="stat-val" id="c_expo">0</div>
+              <div class="small muted">Mentorship & Networking</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--success)">
+              <div class="stat-label">Education</div>
+              <div class="stat-val" id="c_edu">0</div>
+              <div class="small muted">Certifications & Learning</div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:24px;">
+            <!-- Experience Column -->
+            <div class="card">
+              <h4 style="margin-bottom:16px; color:var(--primary)"><i class="fa-solid fa-briefcase"></i> Experience</h4>
+              <p class="muted small" style="margin-bottom:16px">Earn points by completing projects.</p>
+              <div id="listExp"></div>
+            </div>
+
+            <!-- Exposure Column -->
+            <div class="card">
+              <h4 style="margin-bottom:16px; color:var(--secondary)"><i class="fa-solid fa-people-arrows"></i> Exposure
+              </h4>
+              <p class="muted small" style="margin-bottom:16px">Claim points for mentorship & community.</p>
+              <div id="listExpo"></div>
+            </div>
+
+            <!-- Education Column -->
+            <div class="card">
+              <h4 style="margin-bottom:16px; color:var(--success)"><i class="fa-solid fa-graduation-cap"></i> Education
+              </h4>
+              <p class="muted small" style="margin-bottom:16px">Claim points for technical & behavioral learning.</p>
+              <div id="listEdu"></div>
+            </div>
+          </div>
+
+          <!-- History Log -->
+          <div class="card" style="margin-top:24px">
+            <h4>Credit History</h4>
+            <div id="creditHistory" style="margin-top:16px"></div>
+          </div>
+        </div>
+
+        <!-- Leaderboard View -->
+        <div id="view-leaderboard" class="view-section">
+          <!-- Podium -->
+          <div
+            style="display:flex; justify-content:center; align-items:flex-end; gap:24px; margin-bottom:40px; padding-top:20px"
+            id="lbPodium">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="card">
+            <h3>Top Associates</h3>
+            <div id="lbTable"></div>
+          </div>
+        </div>
+
         <!-- Manage View (Managers) -->
         <div id="view-manage" class="view-section">
           <div style="margin-bottom:24px; display:flex; justify-content:flex-end">
@@ -758,50 +832,157 @@
 
   <script>
     /* ------------------------------------------------------------------
-       DATA STORE & UTIL
+       DATA STORE & UTIL (FIREBASE)
        ------------------------------------------------------------------ */
-    const KS = { users: 'ftm_users_v2', projects: 'ftm_projects_v2', apps: 'ftm_apps_v2', session: 'ftm_session_v2' };
 
-    // Fake seed data
-    const seedUsers = { 'admin@bgsw.com': { name: 'Admin User', email: 'admin@bgsw.com', role: 'admin', status: 'approved', password: '123', profile: {} } };
-    const seedProjects = [
-      { id: 1, title: 'Cloud Migration Lead', desc: 'Lead the migration of legacy apps to AWS.', skills: ['AWS', 'Kubernetes', 'Leadership'], manager: 'admin@bgsw.com', date: '2025-01-01', status: 'Open' },
-      { id: 2, title: 'Frontend Architect', desc: 'Design the next-gen design system.', skills: ['React', 'TypeScript', 'CSS'], manager: 'manager@bgsw.com', date: '2025-01-05', status: 'Open' }
-    ];
-
-    let users = JSON.parse(localStorage.getItem(KS.users)) || seedUsers;
-    let projects = JSON.parse(localStorage.getItem(KS.projects)) || seedProjects;
-    let apps = JSON.parse(localStorage.getItem(KS.apps)) || [];
-    let session = JSON.parse(localStorage.getItem(KS.session));
-
-    const save = () => {
-      localStorage.setItem(KS.users, JSON.stringify(users));
-      localStorage.setItem(KS.projects, JSON.stringify(projects));
-      localStorage.setItem(KS.apps, JSON.stringify(apps));
+    // TODO: USER MUST REPLACE THIS CONFIG
+    const firebaseConfig = {
+      apiKey: "AIzaSyC6LWcEkh5sjqK8LSXp8EWl8_2BnVKNfLc",
+      authDomain: "talent-marketplace-f346c.firebaseapp.com",
+      projectId: "talent-marketplace-f346c",
+      storageBucket: "talent-marketplace-f346c.firebasestorage.app",
+      messagingSenderId: "942963058392",
+      appId: "1:942963058392:web:d98f6413b599d2fa4319ad",
+      measurementId: "G-RZBD1DVVQH"
     };
+
+    // Initialize Firebase
+    let db;
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+      console.log("Firebase initialized");
+    } catch (e) {
+      console.error("Firebase Init Error (Did you add your config?):", e);
+    }
+
+    // Local Cache (Populated by Firestore Listeners)
+    let users = {};
+    let projects = [];
+    let apps = [];
+    let claims = [];
+
+    // Session remains in localStorage for simplicity in this MVP
+    const KS_SESSION = 'ftm_session_v2';
+    let session = JSON.parse(localStorage.getItem(KS_SESSION));
 
     const $ = id => document.getElementById(id);
     const esc = t => (t || '').replace(/</g, '&lt;');
     const now = () => new Date().toISOString().split('T')[0];
+
+    // Data Adapter
+    const DB = {
+      // Collections
+      Coll: {
+        USERS: 'users',
+        PROJECTS: 'projects',
+        APPS: 'applications',
+        CLAIMS: 'claims'
+      },
+
+      // --- Init Listeners ---
+      initListeners: (callback) => {
+        if (!db) return;
+
+        // Users
+        db.collection(DB.Coll.USERS).onSnapshot(snap => {
+          users = {};
+          snap.forEach(doc => users[doc.id] = doc.data());
+          // Ensure Admin Exists in local cache for logic checks, even if DB is empty
+          if (!users['admin@bgsw.com']) {
+            // Optional: Auto-seed admin if missing?
+            // DB.saveUser('admin@bgsw.com', { name: 'Admin User', email: 'admin@bgsw.com', role: 'admin', status: 'approved', password: '123', profile: {}, credits: { experience: 0, exposure: 0, education: 0, history: [] } });
+          }
+          callback();
+        });
+
+        // Projects
+        db.collection(DB.Coll.PROJECTS).onSnapshot(snap => {
+          projects = [];
+          snap.forEach(doc => projects.push(doc.data()));
+          projects.sort((a, b) => b.id - a.id); // sort desc
+          callback();
+        });
+
+        // Apps
+        db.collection(DB.Coll.APPS).onSnapshot(snap => {
+          apps = [];
+          snap.forEach(doc => apps.push(doc.data()));
+          callback();
+        });
+
+        // Claims
+        db.collection(DB.Coll.CLAIMS).onSnapshot(snap => {
+          claims = [];
+          snap.forEach(doc => claims.push(doc.data()));
+          claims.sort((a, b) => b.id - a.id);
+          callback();
+        });
+      },
+
+      // --- Actions ---
+
+      saveUser: async (email, data) => {
+        if (!db) return;
+        // Use email as doc ID
+        await db.collection(DB.Coll.USERS).doc(email).set(data, { merge: true });
+      },
+
+      createProject: async (project) => {
+        if (!db) return;
+        // Use project ID as doc ID or auto-gen
+        await db.collection(DB.Coll.PROJECTS).doc(String(project.id)).set(project);
+      },
+
+      createApp: async (app) => {
+        if (!db) return;
+        await db.collection(DB.Coll.APPS).doc(String(app.appId)).set(app);
+      },
+
+      updateApp: async (appId, data) => {
+        if (!db) return;
+        await db.collection(DB.Coll.APPS).doc(String(appId)).update(data);
+      },
+
+      createClaim: async (claim) => {
+        if (!db) return;
+        await db.collection(DB.Coll.CLAIMS).doc(String(claim.id)).set(claim);
+      },
+
+      updateClaim: async (claimId, data) => {
+        if (!db) return;
+        await db.collection(DB.Coll.CLAIMS).doc(String(claimId)).update(data);
+      }
+    };
 
     /* ------------------------------------------------------------------
        CORE APP LOGIC
        ------------------------------------------------------------------ */
 
     function init() {
-      // Force ensure admin exists
-      if (!users['admin@bgsw.com']) {
-        users['admin@bgsw.com'] = seedUsers['admin@bgsw.com'];
-        save();
+      // Start Listeners
+      if (db) {
+        let renderCount = 0;
+        DB.initListeners(() => {
+          renderCount++;
+          // Debounce re-renders or only render if fully loaded?
+          // For simplicity, re-render app on every update
+          if (session) loadApp(); // Reload UI with fresh data
+        });
       }
 
-      if (session && users[session.email]) {
-        loadApp();
+      if (session) {
+        // We wait for data listeners to populate `users`
+        // UI might flicker empty initially.
+        // ideally show loader.
       } else {
         $('loginWrap').style.display = 'flex';
       }
-      renderCharts();
+      // renderCharts(); // moved to loadApp or data listener
     }
+
+
+
 
     // Login/Signup UI
     $('goSignup').onclick = () => { $('loginBox').style.display = 'none'; $('signupBox').style.display = 'block'; };
@@ -817,18 +998,21 @@
 
     $('btnLogin').onclick = () => {
       const e = $('loginEmail').value.trim(), p = $('loginPass').value;
+      // We rely on the local 'users' cache which is kept up to date by Firestore listeners
+      // NOTE: In a real app, you'd use firebase.auth().signInWith...()
       if (users[e] && users[e].password == p) {
         session = { email: e, role: users[e].role };
-        localStorage.setItem(KS.session, JSON.stringify(session));
+        localStorage.setItem(KS_SESSION, JSON.stringify(session));
         $('loginWrap').style.display = 'none';
         loadApp();
         showToast('Welcome back, ' + users[e].name, 'success');
       } else {
-        showToast('Invalid credentials', 'error');
+        if (!users[e]) showToast('User not found (or DB loading...)', 'error');
+        else showToast('Invalid credentials', 'error');
       }
     };
 
-    $('btnSignup').onclick = () => {
+    $('btnSignup').onclick = async () => {
       const name = $('su_name').value, email = $('su_email').value,
         role = $('su_role').value, pass = $('su_pass').value,
         title = $('su_title').value, dept = $('su_dept').value;
@@ -836,22 +1020,34 @@
       if (!name || !email || !pass) return showToast('Fill all fields', 'error');
       if (users[email]) return showToast('User exists', 'error');
 
-      users[email] = {
+      const newUser = {
         name, email, role, password: pass,
         status: (role === 'manager') ? 'pending' : 'approved',
-        profile: { title, dept, skills: [] }
+        profile: { title, dept, skills: [] },
+        credits: { experience: 0, exposure: 0, education: 0, history: [] }
       };
-      save();
-      showToast('Account created! Login now.', 'success');
-      $('goLogin').click();
+
+      try {
+        await DB.saveUser(email, newUser);
+        showToast('Account created! Login now.', 'success');
+        $('goLogin').click();
+      } catch (e) {
+        showToast('Error creating account: ' + e.message, 'error');
+      }
     };
 
     $('btnLogout').onclick = () => {
-      localStorage.removeItem(KS.session);
+      localStorage.removeItem(KS_SESSION);
       location.reload();
     };
 
     function loadApp() {
+      // Ensure data is loaded
+      if (!users || !session || !users[session.email]) {
+        // Perhaps data hasn't loaded yet from listener
+        return;
+      }
+
       const u = users[session.email];
       $('app').style.display = 'flex';
       $('loginWrap').style.display = 'none';
@@ -868,7 +1064,12 @@
       });
 
       // Initialize Views
-      switchTab('dashboard');
+      // Check which tab is active, default to dashboard
+      const activeTab = document.querySelector('.nav-item.active');
+      if (activeTab) switchTab(activeTab.dataset.tab);
+      else switchTab('dashboard');
+
+      renderCharts();
     }
 
     /* ------------------------------------------------------------------
@@ -889,8 +1090,193 @@
       if (tabId === 'dashboard') renderDashboard();
       if (tabId === 'marketplace') renderMarketplace();
       if (tabId === 'my-apps') renderMyApps();
+      if (tabId === 'credits') renderCredits();
+      if (tabId === 'leaderboard') renderLeaderboard();
       if (tabId === 'manage') renderManage();
       if (tabId === 'admin') renderAdmin();
+    }
+
+    /* ------------------------------------------------------------------
+       FEATURE: CREDITS
+       ------------------------------------------------------------------ */
+    function renderCredits() {
+      const u = users[session.email];
+      const c = u.credits || { experience: 0, exposure: 0, education: 0, history: [] };
+
+      // Update Stats
+      $('c_exp').textContent = c.experience;
+      $('c_expo').textContent = c.exposure;
+      $('c_edu').textContent = c.education;
+
+      // Experience List (Completed Projects)
+      const myApps = apps.filter(a => a.email == session.email && a.status === 'Completed');
+      $('listExp').innerHTML = myApps.length ? myApps.map(a => {
+        const p = projects.find(x => x.id == a.projectId);
+        return `<div style="padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px">
+                <div style="font-weight:600">${esc(p?.title)}</div>
+                <div class="small muted">+${CREDIT_RULES.project_completion} pts • ${a.date}</div>
+            </div>`;
+      }).join('') : '<div class="muted small">No completed projects yet.</div>';
+
+      // Exposure List
+      $('listExpo').innerHTML = CREDIT_RULES.exposure.map(item => renderClaimItem('exposure', item)).join('');
+
+      // Education List
+      $('listEdu').innerHTML = CREDIT_RULES.education.map(item => renderClaimItem('education', item)).join('');
+
+      // History
+      const hist = (c.history || []).slice().reverse();
+      $('creditHistory').innerHTML = hist.length ? `
+            <table class="app-table">
+                <thead><tr><th>Category</th><th>Activity</th><th>Points</th><th>Date</th></tr></thead>
+                <tbody>
+                    ${hist.map(h => `
+                        <tr>
+                            <td><span class="tag">${h.category.toUpperCase()}</span></td>
+                            <td>${h.desc}</td>
+                            <td style="font-weight:bold; color:var(--success)">+${h.amount}</td>
+                            <td class="muted">${h.date}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        ` : '<p class="muted">No credit history.</p>';
+    }
+
+    function renderClaimItem(category, item) {
+      // Check for pending claims
+      const pending = claims.find(c => c.email === session.email && c.typeId === item.id && c.status === 'Pending');
+
+      // Check for completed claims (optional, if we want to limit 1 time, but we allow multiple for now)
+      // If we wanted to allow 1 pending per type at a time:
+
+      if (pending) {
+        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; opacity:0.7">
+                <div>
+                    <div style="font-weight:600">${item.label}</div>
+                    <div class="small muted">${item.pts} pts</div>
+                </div>
+                <span class="tag" style="background:#fef3c7; color:#d97706"><i class="fa-solid fa-clock"></i> Pending</span>
+            </div>`;
+      }
+
+      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px">
+            <div>
+                <div style="font-weight:600">${item.label}</div>
+                <div class="small muted">${item.pts} pts</div>
+            </div>
+            <button class="btn btn-outline" style="padding:4px 10px; font-size:0.75rem" onclick="requestCredit('${category}', '${item.id}', ${item.pts}, '${item.label}')">Claim</button>
+        </div>`;
+    }
+
+    window.requestCredit = (category, id, points, label) => {
+      openModal(`
+            <h3>Claim Credit: ${label}</h3>
+            <p class="muted small" style="margin-bottom:16px">Please provide evidence for your claim (e.g. link to certificate, doc, or description).</p>
+            <div class="form-group">
+                <label>Evidence / Description</label>
+                <textarea id="claim_evidence" class="form-input" rows="4" placeholder="I completed this course on..."></textarea>
+            </div>
+            <div style="text-align:right">
+                <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitClaim('${category}', '${id}', ${points}, '${label}')">Submit for Approval</button>
+            </div>
+        `);
+    };
+
+    window.submitClaim = (category, typeId, points, label) => {
+      const evidence = $('claim_evidence').value;
+      if (!evidence) return showToast('Evidence required', 'error');
+
+      claims.unshift({
+        id: Date.now(),
+        email: session.email,
+        category,
+        typeId,
+        typeLabel: label,
+        points,
+        evidence,
+        status: 'Pending',
+        date: now()
+      });
+      save();
+      closeModal();
+      showToast('Claim submitted for approval', 'success');
+      renderCredits();
+    };
+
+    /* ------------------------------------------------------------------
+       FEATURE: LEADERBOARD
+       ------------------------------------------------------------------ */
+    function renderLeaderboard() {
+      // Collect all associates
+      const allUsers = Object.values(users);
+      const associates = allUsers.filter(u => !u.role || u.role === 'employee' || u.role === 'pending'); // loose filter for demo
+
+      // Calculate Totals
+      const ranked = associates.map(u => {
+        const c = u.credits || { experience: 0, exposure: 0, education: 0 };
+        const total = (c.experience || 0) + (c.exposure || 0) + (c.education || 0);
+        return { ...u, totalPoints: total };
+      }).sort((a, b) => b.totalPoints - a.totalPoints);
+
+      // Render Podium (Top 3)
+      const podium = ranked.slice(0, 3);
+      const podiumHTML = podium.map((u, i) => {
+        const place = i + 1;
+        let height = '140px';
+        let color = '#fbbf24'; // Gold
+        let scale = '1.1';
+
+        if (place === 2) { height = '110px'; color = '#9ca3af'; scale = '1'; } // Silver
+        if (place === 3) { height = '90px'; color = '#d97706'; scale = '0.9'; } // Bronze
+
+        return `
+                <div style="display:flex; flex-direction:column; align-items:center; transform:scale(${scale}); z-index:${4 - place}">
+                    <div style="width:60px; height:60px; border-radius:50%; background:var(--gradient); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:1.5rem; border:4px solid ${color}; margin-bottom:12px; box-shadow:0 10px 15px -3px rgba(0,0,0,0.2)">
+                        ${u.name[0]}
+                    </div>
+                    <div style="background:${color}; width:100px; height:${height}; border-radius:12px 12px 0 0; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:12px; color:#fff; font-weight:bold; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1)">
+                        <div style="font-size:1.5rem">${place}</div>
+                    </div>
+                    <div style="margin-top:12px; text-align:center">
+                        <div style="font-weight:700">${u.name}</div>
+                        <div style="font-size:0.85rem; color:var(--primary); font-weight:600">${u.totalPoints} pts</div>
+                    </div>
+                </div>
+            `;
+      }).join('');
+
+      // Ensure we fill empty podiums if < 3 users?
+      // For MVP, just render what we have. If 0 users, render none.
+      if (ranked.length === 0) $('lbPodium').innerHTML = '<p class="muted">No data yet.</p>';
+      else $('lbPodium').innerHTML = podiumHTML;
+
+      // Render Table (All)
+      $('lbTable').innerHTML = `
+            <table class="app-table">
+                <thead><tr><th>Rank</th><th>Associate</th><th>Department</th><th>Experience</th><th>Exposure</th><th>Education</th><th>Total</th></tr></thead>
+                <tbody>
+                    ${ranked.map((u, i) => {
+        const c = u.credits || { experience: 0, exposure: 0, education: 0 };
+        return `
+                        <tr>
+                            <td><span style="font-weight:800; color:var(--text-muted)">#${i + 1}</span></td>
+                            <td>
+                                <div style="font-weight:600">${u.name}</div>
+                                <div class="small muted">${u.email}</div>
+                            </td>
+                            <td>${u.profile?.dept || '-'}</td>
+                            <td>${c.experience}</td>
+                            <td>${c.exposure}</td>
+                            <td>${c.education}</td>
+                            <td><span class="tag" style="font-size:0.9rem">${u.totalPoints} pts</span></td>
+                        </tr>
+                        `;
+      }).join('')}
+                </tbody>
+            </table>
+        `;
     }
 
     /* ------------------------------------------------------------------
@@ -960,14 +1346,19 @@
         `);
     };
 
-    window.applyTo = (pid) => {
+    window.applyTo = async (pid) => {
       const has = apps.find(a => a.projectId == pid && a.email == session.email);
       if (has) return showToast('Already applied!', 'warning');
 
-      apps.push({ appId: Date.now(), projectId: pid, email: session.email, date: now(), status: 'Applied' });
-      save();
-      showToast('Application Submitted!', 'success');
-      closeModal();
+      const newApp = { appId: Date.now(), projectId: pid, email: session.email, date: now(), status: 'Applied' };
+
+      try {
+        await DB.createApp(newApp);
+        showToast('Application Submitted!', 'success');
+        closeModal();
+      } catch (e) {
+        showToast('Error applying: ' + e.message, 'error');
+      }
     };
 
     /* ------------------------------------------------------------------
@@ -1021,6 +1412,8 @@
             `<table class="app-table">
                         ${applicants.map(a => {
               const u = users[a.email];
+              if (!u) return ''; // Loading or user gone
+
               // Calc match for this user
               const matchCount = p.skills.filter(s => (u.profile?.skills || []).includes(s)).length;
               const score = Math.round((matchCount / p.skills.length) * 100);
@@ -1033,10 +1426,7 @@
                                 <td>Match: <strong>${score}%</strong></td>
                                 <td>${a.status}</td>
                                 <td>
-                                    ${a.status !== 'Rejected' ?
-                  `<button class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem" onclick="updateStatus(${a.appId}, 'Interview')">Interview</button>
-                                     <button class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem" onclick="updateStatus(${a.appId}, 'Rejected')">Reject</button>`
-                  : '<span class="muted">Closed</span>'}
+                                    ${getActionButtons(a)}
                                 </td>
                             </tr>`;
             }).join('')}
@@ -1047,16 +1437,62 @@
       }).join('');
     }
 
-    window.updateStatus = (aid, status) => {
+    function getActionButtons(a) {
+      if (a.status === 'Applied') {
+        return `<button class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem" onclick="updateStatus(${a.appId}, 'Interview')">Interview</button>
+                    <button class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem" onclick="updateStatus(${a.appId}, 'Rejected')">Reject</button>`;
+      }
+      if (a.status === 'Interview') {
+        return `<button class="btn btn-success" style="padding:4px 8px; font-size:0.75rem; background:var(--success); color:#fff; border:none" onclick="updateStatus(${a.appId}, 'Offer')">Offer</button>
+                    <button class="btn btn-danger" style="padding:4px 8px; font-size:0.75rem" onclick="updateStatus(${a.appId}, 'Rejected')">Reject</button>`;
+      }
+      if (a.status === 'Offer') {
+        return `<button class="btn btn-primary" style="padding:4px 8px; font-size:0.75rem" onclick="updateStatus(${a.appId}, 'Completed')">Mark Completed</button>`;
+      }
+      if (a.status === 'Completed') {
+        return `<span class="tag" style="background:#e0e7ff; color:var(--primary)"><i class="fa-solid fa-check"></i> Completed</span>`;
+      }
+      return '<span class="muted">Closed</span>';
+    }
+
+    window.updateStatus = async (aid, status) => {
       const app = apps.find(a => a.appId == aid);
       if (app) {
-        app.status = status;
-        save();
-        renderManage();
+        const oldStatus = app.status;
+        // Optimization: Use optimistic update locally? 
+        // Or just await DB. 
+        // For now, simple await.
 
-        // EMAIL TRIGGER SIMULATION
-        const p = projects.find(x => x.id == app.projectId);
-        sendEmailMock(app.email, `Update on ${p.title}`, `Your status is now: ${status}`);
+        try {
+          await DB.updateApp(aid, { status: status });
+
+          // Award Credits if Completed
+          if (status === 'Completed' && oldStatus !== 'Completed') {
+            const u = users[app.email];
+            const p = projects.find(x => x.id == app.projectId);
+
+            const newCredits = u.credits || { experience: 0, exposure: 0, education: 0, history: [] };
+            newCredits.experience += CREDIT_RULES.project_completion;
+            newCredits.history.push({
+              id: Date.now(),
+              category: 'experience',
+              desc: `Project: ${p.title}`,
+              amount: CREDIT_RULES.project_completion,
+              date: now()
+            });
+
+            await DB.saveUser(app.email, { credits: newCredits });
+            showToast(`Marked completed! Associate awarded ${CREDIT_RULES.project_completion} pts.`, 'success');
+          }
+
+          // EMAIL TRIGGER SIMULATION
+          const p = projects.find(x => x.id == app.projectId);
+          sendEmailMock(app.email, `Update on ${p.title}`, `Your status is now: ${status}`);
+
+        } catch (e) {
+          console.error(e);
+          showToast('Error updating: ' + e.message, 'error');
+        }
       }
     };
 
@@ -1076,19 +1512,23 @@
         `);
     };
 
-    window.submitProject = () => {
+    window.submitProject = async () => {
       const title = $('p_title').value;
       const skills = $('p_skills').value.split(',').map(s => s.trim()).filter(Boolean);
       if (!title) return;
 
-      projects.unshift({
+      const newProj = {
         id: Date.now(), title, desc: $('p_desc').value, skills,
         manager: session.email, date: now(), status: 'Open'
-      });
-      save();
-      closeModal();
-      renderManage();
-      showToast('Project Posted!', 'success');
+      };
+
+      try {
+        await DB.createProject(newProj);
+        closeModal();
+        showToast('Project Posted!', 'success');
+      } catch (e) {
+        showToast('Error posting: ' + e.message, 'error');
+      }
     };
 
     /* ------------------------------------------------------------------
@@ -1156,18 +1596,111 @@
         `);
     };
 
-    window.saveProfile = () => {
+    window.saveProfile = async () => {
       const s = $('ep_skills').value.split(',').map(x => x.trim()).filter(Boolean);
-      users[session.email].profile.skills = s;
-      save();
-      closeModal();
-      showToast('Profile Updated', 'success');
-      if ($('view-marketplace').classList.contains('active')) renderMarketplace();
+      const u = users[session.email];
+      const newProfile = { ...u.profile, skills: s };
+
+      // Optimistic update
+      u.profile = newProfile;
+
+      try {
+        await DB.saveUser(session.email, { profile: newProfile });
+        closeModal();
+        showToast('Profile Updated', 'success');
+        // re-render handled by listener eventually, but we updated local cache so UI is brisk if we call render directly:
+        if ($('view-marketplace').classList.contains('active')) renderMarketplace();
+      } catch (e) {
+        showToast('Error saving profile: ' + e.message, 'error');
+      }
     };
 
     function renderAdmin() {
-      $('adminPending').innerHTML = '<p class="muted">No pending items</p>'; // simplistic for now
+      // Pending Claims
+      const pendingClaims = claims.filter(c => c.status === 'Pending');
+
+      const claimsHTML = pendingClaims.length ? `
+        <h4 style="margin-bottom:16px"><i class="fa-solid fa-clock"></i> Pending Credit Claims</h4>
+        <div class="stats-grid" style="grid-template-columns:1fr; gap:16px;">
+            ${pendingClaims.map(c => {
+        return `
+                <div class="card" style="margin-bottom:0; display:flex; justify-content:space-between; align-items:flex-start">
+                    <div>
+                        <div style="font-weight:700; margin-bottom:4px">${c.typeLabel} (+${c.points} pts)</div>
+                        <div class="small muted" style="margin-bottom:8px">For: ${c.email} • ${c.date}</div>
+                        <div style="background:#f3f4f6; padding:8px; border-radius:8px; font-size:0.9rem; margin-bottom:8px">
+                            <i class="fa-solid fa-quote-left" style="color:#d1d5db"></i>
+                            ${esc(c.evidence)}
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:8px">
+                         <button class="btn btn-success" style="padding:6px 12px; font-size:0.8rem; background:var(--success); color:#fff; border:none" onclick="reviewClaim(${c.id}, 'Approved')">Approve</button>
+                         <button class="btn btn-danger" style="padding:6px 12px; font-size:0.8rem" onclick="reviewClaim(${c.id}, 'Rejected')">Reject</button>
+                    </div>
+                </div>`;
+      }).join('')}
+        </div>
+      ` : '<div class="card"><p class="muted">No pending credit approvals.</p></div>';
+
+      $('adminPending').innerHTML = claimsHTML;
     }
+
+    window.reviewClaim = async (cid, action) => {
+      const claim = claims.find(c => c.id === cid);
+      if (!claim) return;
+
+      try {
+        await DB.updateClaim(cid, { status: action });
+
+        if (action === 'Approved') {
+          const u = users[claim.email];
+          if (u) {
+            const newCredits = u.credits || { experience: 0, exposure: 0, education: 0, history: [] };
+            newCredits[claim.category] += claim.points;
+            newCredits.history.push({
+              id: Date.now(),
+              category: claim.category,
+              desc: claim.typeLabel,
+              amount: claim.points,
+              date: now()
+            });
+
+            await DB.saveUser(claim.email, { credits: newCredits });
+            showToast('Claim Approved & Credits Awarded', 'success');
+          }
+        } else {
+          showToast('Claim Rejected', 'info');
+        }
+      } catch (e) {
+        showToast('Error reviewing claim: ' + e.message, 'error');
+      }
+    };
+
+    window.submitClaim = async (category, typeId, points, label) => {
+      const evidence = $('claim_evidence').value;
+      if (!evidence) return showToast('Evidence required', 'error');
+
+      const newClaim = {
+        id: Date.now(),
+        email: session.email,
+        category,
+        typeId,
+        typeLabel: label,
+        points,
+        evidence,
+        status: 'Pending',
+        date: now()
+      };
+
+      try {
+        await DB.createClaim(newClaim);
+        closeModal();
+        showToast('Claim submitted for approval', 'success');
+        // renderCredits called by listener update
+      } catch (e) {
+        showToast('Error submitting claim: ' + e.message, 'error');
+      }
+    };
 
     /* ------------------------------------------------------------------
        UI UTILS
