@@ -1,0 +1,69 @@
+Development Process: Flex Talent Marketplace
+This document outlines the step-by-step technical journey taken to build the Flex Talent Marketplace.
+
+Phase 1: Foundation & Design
+Goal: Create a modern, responsive, and visually engaging user interface.
+
+Architecture Choice: Selected a Single Page Application (SPA) approach using Vanilla HTML/JS for simplicity and performance, avoiding heavy build steps.
+Design System:
+Defined a Premium Color Palette: Violet/Indigo primary theme with gradients (#6366f1 to #ec4899) to feel modern and tech-forward.
+implemented Glassmorphism: Used semi-transparent backgrounds and blurs for a polished look.
+Responsive Layout: Built a sidebar navigation + main content area layout that adapts to screen sizes.
+Phase 2: Core Logic & "Mock" Backend
+Goal: Get the application flow working locally before connecting a real database.
+
+State Management: Created a global users, projects, and apps state in memory.
+Routing: Implemented a simple 
+switchTab()
+ function to toggle visibility of different <div id="view-..."> sections without reloading the page.
+UI Components: Built reusable render functions for 
+renderMarketplace()
+, 
+renderDashboard()
+, and 
+renderManage()
+.
+Phase 3: Firebase Integration
+Goal: Persist data so it survives page reloads and allows multi-user collaboration.
+
+Setup: Created a Firebase Project (talent-marketplace) and configured Cloud Firestore.
+Migration: Swapped out the in-memory arrays for Firestore Listeners (onSnapshot).
+Result: Any change made by one user (e.g., posting a job) instantly appears on other users' screens (Real-time).
+Collections: Defined the schema:
+users: Stores profile, role, and credit history.
+projects: Stores job details, required skills, and manager ID.
+applications: Links users to projects with a status workflow.
+claims: Stores requests for educational/exposure credits.
+Phase 4: Advanced Features & Logic
+Goal: Implement the specific business logic for the marketplace.
+
+The "3E" Credit System:
+Implemented logic to track Experience (Project completion), Exposure (Mentorship), and Education (Certifications).
+Created a Leaderboard algorithm to rank associates based on total points.
+Smart Matching:
+Built a matching engine that compares User Skills vs. Project Skills.
+Calculates a Match % and displays "Best Match" badges dynamically.
+Role-Based Access Control (RBAC):
+Associates: Can only see "My Apps" and "Marketplace".
+Managers: Get a dedicated "Manage Jobs" dashboard to move candidates through the pipeline.
+Admins: Have global approval rights for credit claims.
+Phase 5: Automation & Refinement
+Goal: Reduce manual friction and secure the application.
+
+Email Automation:
+Integrated EmailJS to send transactional emails directly from the client side.
+Triggers:
+User Applies -> Manager gets an email.
+Manager Updates Status -> User gets an email.
+File Upload Simulation:
+Created a UI for uploading Resumes/Certificates.
+Constraint Workaround: Since no file storage bucket was attached, we implemented metadata storage (saving the filename) to demonstrate the user experience.
+Security:
+Moved hardcoded API keys and credentials out of 
+index.html
+ into a separate 
+config.js
+ file.
+Removed "Convenience" login buttons to enforce proper authentication.
+Post-Launch
+The tool is now a fully functional MVP (Minimum Viable Product) running effectively as a serverless web application.

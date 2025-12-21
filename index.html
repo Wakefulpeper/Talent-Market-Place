@@ -17,6 +17,21 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 
+  <!-- External Config (Secrets) -->
+  <script src="config.js"></script>
+
+  <!-- EmailJS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+  <script>
+    (function () {
+      if (typeof CONFIG === 'undefined') {
+        console.error("Config.js not found! Please ensure config.js is in the same folder.");
+        return;
+      }
+      emailjs.init(CONFIG.emailjs.publicKey);
+    })();
+  </script>
+
   <style>
     :root {
       /* Palette: Modern Violet/Blue Theme */
@@ -592,8 +607,6 @@
             <input id="loginPass" type="password" class="form-input" placeholder="••••••••" />
           </div>
           <button id="btnLogin" class="btn btn-primary" style="width:100%">Sign In</button>
-          <button id="btnLoginAdmin" class="btn btn-outline" style="width:100%; margin-top:12px"><i
-              class="fa-solid fa-user-shield"></i> Login as Admin</button>
           <div style="margin-top:20px; text-align:center;">
             <a href="#" class="small muted" id="goSignup">Don't have an account? Sign up</a>
           </div>
@@ -835,21 +848,10 @@
        DATA STORE & UTIL (FIREBASE)
        ------------------------------------------------------------------ */
 
-    // TODO: USER MUST REPLACE THIS CONFIG
-    const firebaseConfig = {
-      apiKey: "AIzaSyC6LWcEkh5sjqK8LSXp8EWl8_2BnVKNfLc",
-      authDomain: "talent-marketplace-f346c.firebaseapp.com",
-      projectId: "talent-marketplace-f346c",
-      storageBucket: "talent-marketplace-f346c.firebasestorage.app",
-      messagingSenderId: "942963058392",
-      appId: "1:942963058392:web:d98f6413b599d2fa4319ad",
-      measurementId: "G-RZBD1DVVQH"
-    };
-
     // Initialize Firebase
     let db;
     try {
-      firebase.initializeApp(firebaseConfig);
+      firebase.initializeApp(CONFIG.firebase);
       db = firebase.firestore();
       console.log("Firebase initialized");
     } catch (e) {
@@ -889,9 +891,17 @@
           users = {};
           snap.forEach(doc => users[doc.id] = doc.data());
           // Ensure Admin Exists in local cache for logic checks, even if DB is empty
-          if (!users['admin@bgsw.com']) {
-            // Optional: Auto-seed admin if missing?
-            // DB.saveUser('admin@bgsw.com', { name: 'Admin User', email: 'admin@bgsw.com', role: 'admin', status: 'approved', password: '123', profile: {}, credits: { experience: 0, exposure: 0, education: 0, history: [] } });
+          if (!users[CONFIG.admin.email]) {
+            // Auto-seed admin if missing
+            DB.saveUser(CONFIG.admin.email, {
+              name: 'Admin User',
+              email: CONFIG.admin.email,
+              role: 'admin',
+              status: 'approved',
+              password: CONFIG.admin.password,
+              profile: {},
+              credits: { experience: 0, exposure: 0, education: 0, history: [] }
+            });
           }
           callback();
         });
@@ -987,14 +997,6 @@
     // Login/Signup UI
     $('goSignup').onclick = () => { $('loginBox').style.display = 'none'; $('signupBox').style.display = 'block'; };
     $('goLogin').onclick = () => { $('signupBox').style.display = 'none'; $('loginBox').style.display = 'block'; };
-
-    // Quick Admin Login
-    const btnAdmin = $('btnLoginAdmin');
-    if (btnAdmin) btnAdmin.onclick = () => {
-      $('loginEmail').value = 'admin@bgsw.com';
-      $('loginPass').value = '123';
-      $('btnLogin').click();
-    };
 
     $('btnLogin').onclick = () => {
       const e = $('loginEmail').value.trim(), p = $('loginPass').value;
@@ -1177,6 +1179,10 @@
                 <label>Evidence / Description</label>
                 <textarea id="claim_evidence" class="form-input" rows="4" placeholder="I completed this course on..."></textarea>
             </div>
+            <div class="form-group">
+                <label>Upload Certificate (Optional)</label>
+                <input type="file" id="claim_file" class="form-input">
+            </div>
             <div style="text-align:right">
                 <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
                 <button class="btn btn-primary" onclick="submitClaim('${category}', '${id}', ${points}, '${label}')">Submit for Approval</button>
@@ -1188,6 +1194,10 @@
       const evidence = $('claim_evidence').value;
       if (!evidence) return showToast('Evidence required', 'error');
 
+      // Simulated Upload
+      const fileInput = $('claim_file');
+      const filename = fileInput && fileInput.files.length > 0 ? fileInput.files[0].name : null;
+
       claims.unshift({
         id: Date.now(),
         email: session.email,
@@ -1196,6 +1206,7 @@
         typeLabel: label,
         points,
         evidence,
+        attachment: filename,
         status: 'Pending',
         date: now()
       });
@@ -1339,6 +1350,11 @@
                 <div style="margin-top:8px">${p.skills.map(s => `<span class="tag">${s}</span>`).join('')}</div>
             </div>
 
+            <div class="form-group">
+                <label>Upload Resume / Cover Letter (Optional)</label>
+                <input type="file" id="app_file" class="form-input">
+            </div>
+
             <div style="text-align:right">
                 <button class="btn btn-outline" onclick="closeModal()">Close</button>
                 <button class="btn btn-primary" onclick="applyTo(${p.id})">Apply Now</button>
@@ -1350,10 +1366,33 @@
       const has = apps.find(a => a.projectId == pid && a.email == session.email);
       if (has) return showToast('Already applied!', 'warning');
 
-      const newApp = { appId: Date.now(), projectId: pid, email: session.email, date: now(), status: 'Applied' };
+      // Simulated Upload
+      const fileInput = $('app_file');
+      const filename = fileInput && fileInput.files.length > 0 ? fileInput.files[0].name : null;
+
+      const newApp = {
+        appId: Date.now(),
+        projectId: pid,
+        email: session.email,
+        date: now(),
+        status: 'Applied',
+        attachment: filename
+      };
 
       try {
         await DB.createApp(newApp);
+
+        // EMAIL TRIGGER: Notify Manager
+        const project = projects.find(p => p.id == pid);
+        if (project && project.manager) {
+          const uName = users[session.email] ? users[session.email].name : session.email;
+          sendEmail(
+            project.manager,
+            `New Application: ${project.title} from ${uName}`,
+            `User ${uName} (${session.email}) has applied for your project.\nAttachment: ${filename || 'None'}`
+          );
+        }
+
         showToast('Application Submitted!', 'success');
         closeModal();
       } catch (e) {
@@ -1420,7 +1459,7 @@
 
               return `<tr>
                                 <td>
-                                    <div>${u.name}</div>
+                                    <div>${u.name} ${a.attachment ? `<i class="fa-solid fa-paperclip" style="color:var(--primary); margin-left:8px" title="${a.attachment}"></i>` : ''}</div>
                                     <div class="small muted">${u.profile?.title || 'Associate'}</div>
                                 </td>
                                 <td>Match: <strong>${score}%</strong></td>
@@ -1485,9 +1524,13 @@
             showToast(`Marked completed! Associate awarded ${CREDIT_RULES.project_completion} pts.`, 'success');
           }
 
-          // EMAIL TRIGGER SIMULATION
+          // EMAIL TRIGGER: Notify Applicant
           const p = projects.find(x => x.id == app.projectId);
-          sendEmailMock(app.email, `Update on ${p.title}`, `Your status is now: ${status}`);
+          sendEmail(
+            app.email,
+            `Update on ${p.title}`,
+            `Your status for ${p.title} has been updated to: ${status}`
+          );
 
         } catch (e) {
           console.error(e);
@@ -1496,9 +1539,24 @@
       }
     };
 
-    function sendEmailMock(to, subject, body) {
-      showToast(`📧 Email sent to ${to}: ${subject}`, 'success');
-      console.log(`[EMAIL] To: ${to}, Subj: ${subject}, Body: ${body}`);
+    function sendEmail(to, subject, body) {
+      if (!CONFIG.emailjs.serviceId || CONFIG.emailjs.serviceId === "YOUR_SERVICE_ID") {
+        console.warn("EmailJS Not Configured properly in config.js");
+        showToast("Email simulation: " + subject, "success");
+        return;
+      }
+
+      emailjs.send(CONFIG.emailjs.serviceId, CONFIG.emailjs.templateId, {
+        to_email: to,
+        from_email: CONFIG.emailjs.fromEmail,
+        subject: subject,
+        message: body
+      }).then(() => {
+        showToast('Email sent successfully!', 'success');
+      }, (err) => {
+        console.error('EmailJS Error:', err);
+        showToast('Failed to send email.', 'error');
+      });
     }
 
     // Post Project
