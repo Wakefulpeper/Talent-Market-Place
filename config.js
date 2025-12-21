@@ -12,7 +12,7 @@ const CONFIG = {
 
     // EmailJS Configuration
     emailjs: {
-        publicKey: "qWOUuBg6SXzatp6uF",
+        publicKey: "z_bW-0n781ezRzaVQ",
         serviceId: "service_3pv34oq",
         templateId: "template_znf652p",
         fromEmail: "flextalentplace@gmail.com"
