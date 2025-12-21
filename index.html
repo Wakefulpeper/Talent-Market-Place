@@ -1055,7 +1055,14 @@
       try {
         await DB.saveUser(email, newUser);
 
-        // EMAIL TRIGGER: New Manager Request
+        // EMAIL TRIGGER: Welcome Email (To User)
+        sendEmail(
+          email,
+          'Welcome to Flex Talent Place',
+          `Hi ${name},\n\nWelcome to Flex Talent Place! Your account has been created successfully.\n\nRole: ${role}\n\nLogin here: https://wakefulpeper.github.io/Talent-Market-Place/`
+        );
+
+        // EMAIL TRIGGER: New Manager Request (To Admin)
         if (role === 'manager') {
           sendEmail(
             CONFIG.admin.email,
