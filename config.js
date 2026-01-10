@@ -22,5 +22,10 @@ const CONFIG = {
     admin: {
         email: "mayank2903.agarwal@gmail.com",
         password: "Geeta@0568"
+    },
+
+    // Gemini Configuration
+    gemini: {
+        apiKey: "" // Set via Settings UI
     }
 };

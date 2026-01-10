@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BGSW Flex Talent Marketplace</title>
+    <style>
+        /* (CSS kept same as user-provided; minor additions for small UI elements) */
+        * { margin:0; padding:0; box-sizing:border-box }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); min-height:100vh; padding:20px }
+        .container{ max-width:1400px; margin:0 auto; background:white; border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,0.3); overflow:hidden }
+        header{ background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; padding:30px 40px; display:flex; justify-content:space-between; align-items:center }
+        header h1{ font-size:28px; font-weight:600 }
+        .user-info{ display:flex; align-items:center; gap:15px }
+        .user-avatar{ width:45px; height:45px; border-radius:50%; background:white; color:#667eea; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px }
+        .nav-tabs{ display:flex; background:#f8f9fa; border-bottom:2px solid #e9ecef }
+        .nav-tab{ padding:18px 35px; cursor:pointer; border:none; background:none; font-size:16px; font-weight:500; color:#6c757d; transition:all .3s; position:relative }
+        .nav-tab:hover{ color:#667eea; background:rgba(102,126,234,0.05) }
+        .nav-tab.active{ color:#667eea; font-weight:600 }
+        .nav-tab.active::after{ content:''; position:absolute; bottom:-2px; left:0; right:0; height:3px; background:#667eea }
+        .tab-content{ display:none; padding:40px; animation:fadeIn .5s }
+        .tab-content.active{ display:block }
+        @keyframes fadeIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)} }
+        .btn{ padding:12px 28px; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; transition:all .3s }
+        .btn-primary{ background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white }
+        .btn-secondary{ background:#6c757d; color:white }
+        .btn-success{ background:#28a745; color:white }
+        .form-group{ margin-bottom:25px }
+        label{ display:block; margin-bottom:8px; font-weight:600; color:#333; font-size:14px }
+        input, textarea, select{ width:100%; padding:12px 15px; border:2px solid #e9ecef; border-radius:8px; font-size:15px; transition:all .3s; font-family:inherit }
+        input:focus, textarea:focus, select:focus{ outline:none; border-color:#667eea; box-shadow:0 0 0 3px rgba(102,126,234,0.1) }
+        .project-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(350px,1fr)); gap:25px; margin-top:30px }
+        .project-card{ background:white; border:2px solid #e9ecef; border-radius:12px; padding:25px; transition:all .3s; cursor:pointer }
+        .project-card:hover{ border-color:#667eea; box-shadow:0 8px 25px rgba(102,126,234,0.15); transform:translateY(-5px) }
+        .project-header{ display:flex; justify-content:space-between; align-items:start; margin-bottom:15px }
+        .project-title{ font-size:20px; font-weight:700; color:#333; margin-bottom:8px }
+        .project-meta{ display:flex; gap:15px; margin-bottom:15px; flex-wrap:wrap }
+        .meta-item{ display:flex; align-items:center; gap:5px; font-size:13px; color:#6c757d }
+        .badge{ padding:5px 12px; border-radius:20px; font-size:12px; font-weight:600 }
+        .badge-open{ background:#d4edda; color:#155724 }
+        .badge-closed{ background:#f8d7da; color:#721c24 }
+        .skills-tags{ display:flex; flex-wrap:wrap; gap:8px; margin-top:15px }
+        .skill-tag{ background:#e7f1ff; color:#0056b3; padding:6px 14px; border-radius:20px; font-size:13px; font-weight:500 }
+        .modal{ display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); z-index:1000; align-items:center; justify-content:center; backdrop-filter: blur(5px) }
+        .modal.active{ display:flex }
+        .modal-content{ background:white; border-radius:16px; padding:40px; max-width:900px; max-height:90vh; overflow-y:auto; width:90%; position:relative; animation:modalSlideIn .3s }
+        @keyframes modalSlideIn{ from{ transform:scale(0.9); opacity:0 } to{ transform:scale(1); opacity:1 } }
+        .close-modal{ position:absolute; top:20px; right:20px; font-size:28px; cursor:pointer; color:#6c757d; width:35px; height:35px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:all .3s }
+        .close-modal:hover{ background:#f8f9fa; color:#333 }
+        .search-filter{ display:flex; gap:15px; margin-bottom:30px; flex-wrap:wrap }
+        .search-box{ flex:1; min-width:250px }
+        .filter-select{ min-width:180px }
+        .stat-cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; margin-bottom:40px }
+        .stat-card{ background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; padding:25px; border-radius:12px; box-shadow:0 5px 15px rgba(102,126,234,0.3) }
+        .stat-value{ font-size:36px; font-weight:700; margin-bottom:5px }
+        .stat-label{ font-size:14px; opacity:0.9 }
+        .profile-section{ background:#f8f9fa; padding:30px; border-radius:12px; margin-bottom:25px }
+        .profile-header{ display:flex; align-items:center; gap:25px; margin-bottom:30px }
+        .profile-avatar{ width:100px; height:100px; border-radius:50%; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; display:flex; align-items:center; justify-content:center; font-size:40px; font-weight:700 }
+        .profile-info h2{ font-size:26px; margin-bottom:5px }
+        .profile-info p{ color:#6c757d; font-size:15px }
+        .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:20px }
+        table{ width:100%; border-collapse:collapse; margin-top:20px }
+        th, td{ padding:15px; text-align:left; border-bottom:1px solid #e9ecef }
+        th{ background:#f8f9fa; font-weight:600; color:#333 }
+        tr:hover{ background:#f8f9fa }
+        .action-buttons{ display:flex; gap:10px }
+        .btn-small{ padding:6px 14px; font-size:13px }
+        .alert{ padding:15px 20px; border-radius:8px; margin-bottom:20px; font-size:14px }
+        .alert-success{ background:#d4edda; color:#155724; border:1px solid #c3e6cb }
+        .empty-state{ text-align:center; padding:60px 20px; color:#6c757d }
+        .empty-state-icon{ font-size:60px; margin-bottom:20px; opacity:0.3 }
+        /* small helpers */
+        .muted{ color:#6c757d; font-size:13px }
+        .flex{ display:flex; gap:10px; align-items:center }
+        .chip{ padding:6px 10px; border-radius:999px; background:#f1f3f5; font-size:13px }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id=\"loginScreen\" style=\"max-width:450px;margin:60px auto;background:white;padding:35px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,0.25);\">
+        <h2 style=\"text-align:center;margin-bottom:25px;color:#667eea;\">BGSW Flex Talent Marketplace</h2>
+        <div class=\"form-group\">
+            <label>Select Login Type</label>
+            <select id=\"loginRole\">
+                <option value=\"employee\">Associate Login</option>
+                <option value=\"manager\">Manager Login</option>
+                <option value=\"admin\">Admin Login</option>
+            </select>
+        </div>
+        <div class=\"form-group\">
+            <label>Email / Employee ID</label>
+            <input type=\"text\" id=\"loginUser\" placeholder=\"Enter your employee ID or official email\">
+        </div>
+        <button class=\"btn btn-primary\" style=\"width:100%;\" onclick=\"performLogin()\">Login</button>
+    </div>
+
+    <!-- App Container (hidden until login) -->
+    <div id=\"appContainer\" style=\"display:none;\">
+    <div class="container">
+        <header>
+            <h1>🚀 BGSW Flex Talent Marketplace</h1>
+            <div class="user-info">
+                <select id="roleSwitcher" title="Switch role (simulate)">
+                    <option value="manager">Manager</option>
+                    <option value="employee">Employee</option>
+                    <option value="hrbp">HRBP</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <span id="userName">John Manager</span>
+                <div class="user-avatar" id="userAvatar">JM</div>
+            </div>
+        </header>
+
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-tab="marketplace">📋 Marketplace</button>
+            <button class="nav-tab" data-tab="myProfile">👤 My Profile</button>
+            <button class="nav-tab" data-tab="postProject">➕ Post Project</button>
+            <button class="nav-tab" data-tab="myProjects">📊 My Projects</button>
+            <button class="nav-tab" data-tab="admin">⚙️ Admin Center</button>
+        </div>
+
+        <!-- Marketplace Tab -->
+        <div class="tab-content active" id="marketplace">
+            <h2 style="margin-bottom:25px;">Browse Available Projects</h2>
+            <div class="search-filter">
+                <input type="text" class="search-box" placeholder="🔍 Search projects by title or skills..." id="searchProjects">
+                <select class="filter-select" id="filterSkills">
+                    <option value="">All Skills</option>
+                </select>
+                <select class="filter-select" id="filterDuration">
+                    <option value="">All Durations</option>
+                    <option value="short">1-3 months</option>
+                    <option value="medium">3-6 months</option>
+                    <option value="long">6+ months</option>
+                </select>
+                <button class="btn btn-primary" id="btnMyApplications">My Applications</button>
+            </div>
+
+            <div class="project-grid" id="projectGrid"></div>
+        </div>
+
+        <!-- My Profile Tab -->
+        <div class="tab-content" id="myProfile">
+            <div class="profile-section">
+                <div class="profile-header">
+                    <div class="profile-avatar" id="profileAvatar">JD</div>
+                    <div class="profile-info">
+                        <h2 id="profileName">John Doe</h2>
+                        <p id="profileTitle">Senior Software Engineer | Engineering Department</p>
+                        <p id="profileMeta">Employee ID: EMP12345 | Level: L4</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Current Projects</label>
+                    <textarea id="pf_currentProjects" rows="3" placeholder="List your current projects..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Skills & Expertise</label>
+                    <input type="text" id="pf_skills" placeholder="Add skills (comma separated)">
+                    <div class="skills-tags" id="pf_skills_tags" style="margin-top:15px;"></div>
+                </div>
+
+                <div class="two-col">
+                    <div class="form-group">
+                        <label>Availability</label>
+                        <select id="pf_availability">
+                            <option value="20">20% capacity available</option>
+                            <option value="30">30% capacity available</option>
+                            <option value="40">40% capacity available</option>
+                            <option value="50">50% capacity available</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Preferred Project Duration</label>
+                        <select id="pf_prefDuration">
+                            <option value="1-3">1-3 months</option>
+                            <option value="3-6">3-6 months</option>
+                            <option value=">6">6+ months</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Your Pitch (Why should managers choose you?)</label>
+                    <textarea id="pf_pitch" rows="4" placeholder="Write a compelling pitch..."></textarea>
+                </div>
+
+                <button class="btn btn-primary" id="saveProfileBtn">💾 Save Profile</button>
+            </div>
+        </div>
+
+        <!-- Post Project Tab -->
+        <div class="tab-content" id="postProject">
+            <h2 style="margin-bottom:30px;">Create New Project Posting</h2>
+            <div class="alert" id="postGuideline" style="margin-bottom:20px;">
+                <strong>Posting Guidelines (based on SmartRecruiters best-practices):</strong>
+                <ul style="margin-top:8px; margin-left:18px;">
+                    <li>Title, clear objective, start & end dates, time commitment and required skills are mandatory.</li>
+                    <li>Define KPIs & success metrics (measurable, time-boxed) and the mentor / manager assignment.</li>
+                    <li>Indicate level (Entry/Mid/Senior) and expected % FTE to avoid mismatched expectations.</li>
+                    <li>Provide screening criteria or preferred experience to reduce irrelevant applications.</li>
+                </ul>
+            </div>
+
+            <div class="form-group">
+                <label>Project Title *</label>
+                <input type="text" id="projectTitle" placeholder="e.g., Mobile App Redesign Initiative">
+            </div>
+
+            <div class="form-group">
+                <label>Project Description *</label>
+                <textarea id="projectDesc" rows="4" placeholder="Provide a detailed description of the project..."></textarea>
+            </div>
+
+            <div class="two-col">
+                <div class="form-group">
+                    <label>Start Date *</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="form-group">
+                    <label>End Date *</label>
+                    <input type="date" id="endDate">
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="form-group">
+                    <label>Time Commitment *</label>
+                    <select id="timeCommit">
+                        <option value="10">10% FTE (4 hours/week)</option>
+                        <option value="20">20% FTE (8 hours/week)</option>
+                        <option value="30">30% FTE (12 hours/week)</option>
+                        <option value="50">50% FTE (20 hours/week)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Number of Open Positions *</label>
+                    <input type="number" id="openPositions" min="1" value="1">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Key KPIs & Success Metrics *</label>
+                <textarea id="projectKPIs" rows="3" placeholder="e.g., Launch MVP by Q2 2025, Achieve 90% user satisfaction"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Required Skills * (comma separated)</label>
+                <input type="text" id="requiredSkills" placeholder="e.g., React, UI/UX, Figma">
+            </div>
+
+            <div class="two-col">
+                <div class="form-group">
+                    <label>Assigned Mentor *</label>
+                    <input type="text" id="mentor" placeholder="Mentor name - e.g., Sarah Johnson">
+                </div>
+                <div class="form-group">
+                    <label>Experience Level Required</label>
+                    <select id="expLevel">
+                        <option>Entry Level</option>
+                        <option>Mid Level</option>
+                        <option>Senior Level</option>
+                        <option>Any Level</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Department</label>
+                <select id="department">
+                    <option>Engineering</option>
+                    <option>Product</option>
+                    <option>Marketing</option>
+                    <option>Data Analytics</option>
+                    <option>Operations</option>
+                </select>
+            </div>
+
+            <div style="display:flex; gap:12px; align-items:center;">
+                <button class="btn btn-primary" id="postProjectBtn">🚀 Post Project</button>
+                <div class="muted">Or publish as Draft to review later (not implemented here)</div>
+            </div>
+        </div>
+
+        <!-- My Projects Tab -->
+        <div class="tab-content" id="myProjects">
+            <h2 style="margin-bottom:25px;">Projects I'm Managing</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Project Title</th>
+                        <th>Applications</th>
+                        <th>Positions</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="myProjectsTbody"></tbody>
+            </table>
+        </div>
+
+        <!-- Admin Center Tab -->
+        <div class="tab-content" id="admin">
+            <h2 style="margin-bottom:30px;">Admin Center - Analytics Dashboard</h2>
+            <div class="stat-cards">
+                <div class="stat-card">
+                    <div class="stat-value" id="statActiveProjects">0</div>
+                    <div class="stat-label">Active Projects</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statEmployeeProfiles">0</div>
+                    <div class="stat-label">Employee Profiles</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statApplications">0</div>
+                    <div class="stat-label">Applications (total)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statFillRate">0%</div>
+                    <div class="stat-label">Project Fill Rate</div>
+                </div>
+            </div>
+
+            <h3 style="margin-bottom:20px;">Top In-Demand Skills</h3>
+            <div class="skills-tags" id="admin_top_skills"></div>
+
+            <h3 style="margin:40px 0 20px;">Recent Activity</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Activity</th>
+                        <th>Employee</th>
+                        <th>Project</th>
+                    </tr>
+                </thead>
+                <tbody id="adminRecentActivity"></tbody>
+            </table>
+
+            <div style="margin-top:30px;">
+                <button class="btn btn-primary" id="downloadCSV">📊 Download Full Report (CSV)</button>
+                <button class="btn btn-secondary" id="viewAnalytics">📈 View Analytics Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Project Detail / Apply Modal -->
+    <div class="modal" id="projectModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <!-- Simple in-memory data stores -->
+    <script>
+        // NOTE: This is a single-file prototype intended for demo and product-definition.
+        // For production, move data to a backend with pagination, RBAC, search indexes and proper auth.
+
+        // We'll keep arrays in-memory to simulate 25,000+ associates via counts and allow demo of operations.
+        function performLogin(){
+            const role = document.getElementById('loginRole').value;
+            const user = document.getElementById('loginUser').value.trim();
+            if(!user){ alert('Please enter valid Employee ID / Email'); return }
+            window.currentSession = { role, user };
+            document.getElementById('loginScreen').style.display='none';
+            document.getElementById('appContainer').style.display='block';
+            document.getElementById('roleSwitcher').value = role;
+            document.getElementById('userName').textContent = user;
+            document.getElementById('userAvatar').textContent = user.substring(0,2).toUpperCase();
+            renderProjects(); renderMyProjects(); updateStats(); renderProfileUI();
+        }
+
+        const projects = [
+            { id:1, title:"Cloud Migration Initiative", description:"Lead migration of legacy systems to AWS.", department:"Engineering", duration:"6 months", commitment:"30% FTE", positions:2, mentor:"Sarah Johnson", skills:["AWS","Python","DevOps"], kpis:"Migrate 15 services, Zero downtime, 40% cost reduction", status:"Open", applications:8, manager:"John Manager", start:"2025-02-01", end:"2025-08-01"},
+            { id:2, title:"Mobile App Redesign", description:"Redesign customer-facing mobile app with modern UI/UX.", department:"Product", duration:"4 months", commitment:"40% FTE", positions:1, mentor:"Michael Chen", skills:["React Native","UI/UX","Figma"], kpis:"Launch MVP by Q2, 90% user satisfaction", status:"Closed", applications:12, manager:"John Manager", start:"2025-01-05", end:"2025-05-05"},
+            { id:3, title:"AI Chatbot Development", description:"Develop intelligent chatbot for customer support automation.", department:"Engineering", duration:"5 months", commitment:"50% FTE", positions:2, mentor:"David Park", skills:["Machine Learning","Python","NLP"], kpis:"80% automation rate, <2s response time", status:"Open", applications:15, manager:"Mike Johnson", start:"2025-06-01", end:"2025-11-01"}
+        ];
+
+        // Profiles map: empId -> profile
+        const profiles = {};
+
+        // Applications: simple array {appId, projectId, empId, date, status}
+        const applications = [];
+
+        // Simulate large employee base (we won't create 25k objects for performance here). We'll maintain a count.
+        let simulatedEmployeeCount = 25000; // for reporting
+
+        // Utility: generate unique ids
+        const uid = (()=>{let i=1000; return ()=>++i })();
+
+        // Initialization: populate skill filter
+        function initSkillFilters(){
+            const skillSet = new Set();
+            projects.forEach(p=>p.skills.forEach(s=>skillSet.add(s)));
+            const select = document.getElementById('filterSkills');
+            skillSet.forEach(s=>{ const opt=document.createElement('option'); opt.value=s; opt.textContent=s; select.appendChild(opt) });
+        }
+
+        // Render functions
+        function renderProjects(projectsToRender = projects){
+            const grid = document.getElementById('projectGrid');
+            if(projectsToRender.length===0){ grid.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📭</div><h3>No projects found</h3><p>Try adjusting your search filters</p></div>`; return }
+            grid.innerHTML = projectsToRender.map(project=>`
+                <div class="project-card" onclick="showProjectDetail(${project.id})">
+                    <div class="project-header">
+                        <span class="badge ${project.status.toLowerCase()==='open'?'badge-open':'badge-closed'}">${project.status}</span>
+                    </div>
+                    <div class="project-title">${escapeHtml(project.title)}</div>
+                    <p style="color:#6c757d;margin-bottom:15px;font-size:14px;">${escapeHtml(project.description)}</p>
+                    <div class="project-meta">
+                        <div class="meta-item"><span>⏱️</span><span>${project.duration}</span></div>
+                        <div class="meta-item"><span>💼</span><span>${project.commitment}</span></div>
+                        <div class="meta-item"><span>👥</span><span>${project.positions} position(s)</span></div>
+                    </div>
+                    <div class="meta-item" style="margin-top:10px;"><span>👨‍🏫 Mentor:</span><span style="font-weight:600;">${escapeHtml(project.mentor)}</span></div>
+                    <div class="skills-tags">${project.skills.map(skill=>`<span class="skill-tag">${escapeHtml(skill)}</span>`).join('')}</div>
+                    <div style="margin-top:15px;padding-top:15px;border-top:1px solid #e9ecef;"><div class="meta-item"><span>📝</span><span>${project.applications} applications received</span></div></div>
+                </div>
+            `).join('');
+        }
+
+        function renderMyProjects(){
+            const tbody = document.getElementById('myProjectsTbody');
+            const role = getCurrentRole();
+            let managed = projects.filter(p => p.manager===getCurrentUserName());
+            if(role==='admin' || role==='hrbp') managed = projects; // broaden for admin/hrbp
+            tbody.innerHTML = managed.map(p=>`
+                <tr>
+                    <td><strong>${escapeHtml(p.title)}</strong></td>
+                    <td>${p.applications} applicants</td>
+                    <td>${Math.min(p.positions, p.applications)} / ${p.positions} filled</td>
+                    <td><span class="badge ${p.status.toLowerCase()==='open'?'badge-open':'badge-closed'}">${p.status}</span></td>
+                    <td><div class="action-buttons"><button class="btn btn-secondary btn-small" onclick="viewProject(${p.id}); event.stopPropagation();">View</button> <button class="btn btn-primary btn-small" onclick="openApplicants(${p.id}); event.stopPropagation();">Review Applications</button></div></td>
+                </tr>
+            `).join('');
+        }
+
+        // Modal & detail view
+        function showProjectDetail(projectId){
+            const project = projects.find(p=>p.id===projectId);
+            const modal = document.getElementById('projectModal');
+            const content = document.getElementById('modalContent');
+            content.innerHTML = `
+                <h2 style="margin-bottom:20px;color:#667eea;">${escapeHtml(project.title)}</h2>
+                <span class="badge ${project.status.toLowerCase()==='open'?'badge-open':'badge-closed'}">${project.status}</span>
+                <div style="margin:25px 0;"><h3 style="margin-bottom:10px;">Description</h3><p style="color:#6c757d;line-height:1.6;">${escapeHtml(project.description)}</p></div>
+                <div style="margin:25px 0;"><h3 style="margin-bottom:15px;">Project Details</h3>
+                <div class="two-col">
+                    <div>
+                        <p><strong>Duration:</strong> ${escapeHtml(project.duration)}</p>
+                        <p><strong>Start - End:</strong> ${escapeHtml(project.start || 'TBD')} — ${escapeHtml(project.end || 'TBD')}</p>
+                        <p><strong>Time Commitment:</strong> ${escapeHtml(project.commitment)}</p>
+                        <p><strong>Positions:</strong> ${project.positions}</p>
+                    </div>
+                    <div>
+                        <p><strong>Mentor:</strong> ${escapeHtml(project.mentor)}</p>
+                        <p><strong>Manager:</strong> ${escapeHtml(project.manager || 'TBD')}</p>
+                        <p><strong>Department:</strong> ${escapeHtml(project.department)}</p>
+                        <p><strong>Experience Level:</strong> ${escapeHtml(project.expLevel || 'Any')}</p>
+                    </div>
+                </div>
+                </div>
+                <div style="margin-bottom:18px;"><h3 style="margin-bottom:10px;">KPIs & Success Metrics</h3><p class="muted">${escapeHtml(project.kpis)}</p></div>
+                <div style="margin-bottom:18px;"><h3 style="margin-bottom:10px;">Skills Required</h3><div class="skills-tags">${project.skills.map(s=>`<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}</div></div>
+            `;
+
+            // Application section depends on role
+            if(getCurrentRole()==='employee'){
+                content.innerHTML += `<div style="margin-top:20px; display:flex; gap:10px; align-items:center;"><button class="btn btn-success" onclick="applyToProject(${project.id})">Apply to this Project</button><div class="muted">You will need a profile to apply</div></div>`;
+            } else if(getCurrentRole()==='manager'){
+                content.innerHTML += `<div style="margin-top:20px;"><button class="btn btn-primary" onclick="openApplicants(${project.id})">Review Applicants</button></div>`;
+            } else if(getCurrentRole()==='hrbp' || getCurrentRole()==='admin'){
+                content.innerHTML += `<div style="margin-top:20px;"><button class="btn btn-primary" onclick="openApplicants(${project.id})">View Applicants</button> <button class="btn btn-secondary" onclick="editProject(${project.id})">Edit</button></div>`;
+            }
+
+            modal.classList.add('active');
+        }
+
+        function closeModal(){ document.getElementById('projectModal').classList.remove('active'); }
+
+        // Apply flow: if profile exists, create application; else prompt to create profile
+        function applyToProject(projectId){
+            const empId = getCurrentUserEmpId();
+            if(!empId){ alert('You must be logged in as an employee (simulate by switching role to Employee)'); return }
+            if(!profiles[empId]){
+                if(!confirm('You don\'t have a profile yet. Create profile now?')) return;
+                showProfileCreateModal(empId, ()=>submitApplication(projectId, empId));
+            } else {
+                submitApplication(projectId, empId);
+            }
+        }
+
+        function submitApplication(projectId, empId){
+            const project = projects.find(p=>p.id===projectId);
+            if(!project){ alert('Project not found'); return }
+            // simple duplicate check
+            const already = applications.find(a=>a.projectId===projectId && a.empId===empId);
+            if(already){ alert('You already applied to this project'); return }
+            const app = { appId: uid(), projectId, empId, date: (new Date()).toISOString(), status:'Applied' };
+            applications.push(app);
+            project.applications = (project.applications||0)+1;
+            logActivity('Application Submitted', getCurrentUserName(), project.title);
+            updateStats(); renderProjects(); renderMyProjects(); closeModal(); alert('Application submitted successfully');
+        }
+
+        // Profile create / save
+        function showProfileCreateModal(empId, afterSaveCallback){
+            const modal = document.getElementById('projectModal');
+            const content = document.getElementById('modalContent');
+            content.innerHTML = `
+                <h2>Create Profile</h2>
+                <div class="form-group"><label>Full Name</label><input id="tmp_name" value="${getCurrentUserName() || ''}"/></div>
+                <div class="form-group"><label>Employee ID</label><input id="tmp_empid" value="${empId}" readonly/></div>
+                <div class="form-group"><label>Current Projects (comma)</label><input id="tmp_current" /></div>
+                <div class="form-group"><label>Skills (comma)</label><input id="tmp_skills" /></div>
+                <div class="form-group"><label>Level</label><select id="tmp_level"><option>L1</option><option>L2</option><option>L3</option><option>L4</option></select></div>
+                <div class="form-group"><label>Pitch</label><textarea id="tmp_pitch" rows="3"></textarea></div>
+                <div style="display:flex; gap:10px"><button class="btn btn-primary" onclick="createProfileFromModal(${empId}, ${afterSaveCallback? 'true':'false'})">Save Profile & Continue</button><button class="btn btn-secondary" onclick="closeModal()">Cancel</button></div>
+            `;
+            modal.classList.add('active');
+        }
+
+        function createProfileFromModal(empId, callApply){
+            const name = document.getElementById('tmp_name').value || ('Employee '+empId);
+            const current = document.getElementById('tmp_current').value;
+            const skills = document.getElementById('tmp_skills').value;
+            const level = document.getElementById('tmp_level').value;
+            const pitch = document.getElementById('tmp_pitch').value;
+            profiles[empId] = { empId, name, currentProjects: current? current.split(',').map(s=>s.trim()):[], skills: skills? skills.split(',').map(s=>s.trim()):[], level, pitch };
+            logActivity('Profile Created', name, '—');
+            updateStats(); renderProfileUI(); closeModal();
+            if(callApply===true){ /* in our earlier flow this was intended to continue, but since referencing callback in string isn't safe, user will re-click apply */ alert('Profile created. Please click Apply again to submit your application.'); }
+        }
+
+        // Simple profile save from profile tab
+        document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
+            const empId = getCurrentUserEmpId() || ('EMP'+(Math.floor(Math.random()*100000)));
+            const name = document.getElementById('profileName').textContent || getCurrentUserName() || ('Employee '+empId);
+            const current = document.getElementById('pf_currentProjects').value;
+            const skills = document.getElementById('pf_skills').value;
+            const availability = document.getElementById('pf_availability').value;
+            const prefDuration = document.getElementById('pf_prefDuration').value;
+            const pitch = document.getElementById('pf_pitch').value;
+            profiles[empId] = { empId, name, currentProjects: current? current.split(',').map(s=>s.trim()):[], skills: skills? skills.split(',').map(s=>s.trim()):[], availability, prefDuration, pitch };
+            simulatedEmployeeCount = Math.max(simulatedEmployeeCount, Object.keys(profiles).length);
+            logActivity('Profile Updated', name, '—');
+            updateStats(); renderProfileUI(); alert('Profile saved');
+        });
+
+        function renderProfileUI(){
+            const empId = getCurrentUserEmpId();
+            if(!empId) return;
+            const p = profiles[empId];
+            if(!p) return;
+            document.getElementById('profileName').textContent = p.name || ('Employee '+empId);
+            document.getElementById('profileAvatar').textContent = (p.name||'E').split(' ').map(n=>n[0]).slice(0,2).join('').toUpperCase();
+            document.getElementById('pf_currentProjects').value = (p.currentProjects||[]).join(', ');
+            document.getElementById('pf_skills').value = (p.skills||[]).join(', ');
+            document.getElementById('pf_pitch').value = p.pitch || '';
+            const skillsTags = document.getElementById('pf_skills_tags'); skillsTags.innerHTML=''; (p.skills||[]).forEach(s=>{ const el=document.createElement('span'); el.className='skill-tag'; el.textContent=s; skillsTags.appendChild(el) });
+        }
+
+        // Post project
+        document.getElementById('postProjectBtn').addEventListener('click', ()=>{
+            const title = document.getElementById('projectTitle').value.trim();
+            const desc = document.getElementById('projectDesc').value.trim();
+            const start = document.getElementById('startDate').value; const end = document.getElementById('endDate').value;
+            const commitment = document.getElementById('timeCommit').options[document.getElementById('timeCommit').selectedIndex].text;
+            const positions = parseInt(document.getElementById('openPositions').value||1,10);
+            const kpis = document.getElementById('projectKPIs').value.trim();
+            const skills = document.getElementById('requiredSkills').value.split(',').map(s=>s.trim()).filter(Boolean);
+            const mentor = document.getElementById('mentor').value.trim();
+            const expLevel = document.getElementById('expLevel').value;
+            const department = document.getElementById('department').value;
+            if(!title||!desc||!start||!end||skills.length===0||!mentor){ alert('Please fill all mandatory fields (title, description, start/end, skills, mentor)'); return }
+
+            const newProject = { id: uid(), title, description:desc, department, duration: calcDurationString(start,end), commitment, positions, mentor, skills, kpis, status:'Open', applications:0, manager:getCurrentUserName(), start, end, expLevel };
+            projects.push(newProject);
+            // update skill filters and UI
+            initSkillFilters(); renderProjects(); renderMyProjects(); updateStats();
+            logActivity('Project Posted', getCurrentUserName(), title);
+            alert('Project posted successfully');
+            // reset form (light)
+            document.getElementById('projectTitle').value=''; document.getElementById('projectDesc').value=''; document.getElementById('requiredSkills').value='';
+        });
+
+        function calcDurationString(s,e){ try{ const sd=new Date(s); const ed=new Date(e); const months = Math.max(1, Math.round((ed - sd)/(1000*60*60*24*30))); if(months<=3) return '1-3 months'; if(months<=6) return '3-6 months'; return '6+ months' }catch(e){return 'TBD'} }
+
+        // Applicant review
+        function openApplicants(projectId){
+            const project = projects.find(p=>p.id===projectId);
+            const modal = document.getElementById('projectModal');
+            const content = document.getElementById('modalContent');
+            const apps = applications.filter(a=>a.projectId===projectId);
+            content.innerHTML = `<h2>Applicants for ${escapeHtml(project.title)}</h2><p class="muted">${apps.length} applicants</p><div style="margin-top:18px"><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody>${apps.map(a=>{ const p = profiles[a.empId]||{name:'EMP'+a.empId}; return `<tr><td>${escapeHtml(p.name||'EMP'+a.empId)}</td><td>${new Date(a.date).toLocaleString()}</td><td>${a.status}</td><td><button class='btn btn-success btn-small' onclick='shortlistApplicant(${a.appId}); return false;'>Shortlist</button></td></tr>` }).join('')}</tbody></table></div>`;
+            modal.classList.add('active');
+        }
+
+        function shortlistApplicant(appId){ const app = applications.find(a=>a.appId===appId); if(!app) return; app.status='Shortlisted'; logActivity('Applicant Shortlisted', getCurrentUserName(), `App:${appId}`); updateStats(); renderMyProjects(); alert('Applicant shortlisted') }
+
+        function viewProject(id){ showProjectDetail(id); }
+        function editProject(id){ alert('Edit flow: open project in edit mode (not implemented in prototype)'); }
+
+        // Admin stats
+        function updateStats(){
+            document.getElementById('statActiveProjects').textContent = projects.filter(p=>p.status==='Open').length;
+            document.getElementById('statEmployeeProfiles').textContent = simulatedEmployeeCount;
+            document.getElementById('statApplications').textContent = applications.length;
+            const filled = projects.reduce((acc,p)=> acc + Math.min(p.positions, p.applications), 0);
+            const totalPos = projects.reduce((acc,p)=> acc + p.positions, 0);
+            document.getElementById('statFillRate').textContent = totalPos? Math.round((filled/totalPos)*100) + '%' : '0%';
+
+            // top skills
+            const skillCounts = {};
+            projects.forEach(p=>p.skills.forEach(s=>skillCounts[s]= (skillCounts[s]||0) + 1));
+            const top = Object.entries(skillCounts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+            const container = document.getElementById('admin_top_skills'); container.innerHTML=''; top.forEach(t=>{ const el=document.createElement('span'); el.className='skill-tag'; el.textContent=`${t[0]} (${t[1]} projects)`; container.appendChild(el) });
+
+            // recent activity
+            const act = recentActivity.slice().reverse().slice(0,10);
+            document.getElementById('adminRecentActivity').innerHTML = act.map(a=>`<tr><td>${new Date(a.date).toLocaleString()}</td><td>${escapeHtml(a.activity)}</td><td>${escapeHtml(a.user)}</td><td>${escapeHtml(a.project)}</td></tr>`).join('');
+        }
+
+        // Logging activities
+        const recentActivity = [];
+        function logActivity(activity, user, project){ recentActivity.push({ date:(new Date()).toISOString(), activity, user, project }); updateStats(); }
+
+        // Small helpers
+        function escapeHtml(str){ if(!str && str!==0) return ''; return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+        function getCurrentRole(){ return document.getElementById('roleSwitcher').value }
+        function getCurrentUserName(){ return window.currentSession?.user || 'Guest' } }
+        function getCurrentUserEmpId(){ return window.currentSession?.user || null } }
+
+        // role switch handler
+        document.getElementById('roleSwitcher').addEventListener('change', ()=>{
+    const role = getCurrentRole();
+    // Only update role, not username
+    document.getElementById('userName').textContent = window.currentSession?.user || 'User';
+    document.getElementById('userAvatar').textContent = (window.currentSession?.user || 'U').substring(0,2).toUpperCase();
+    renderProfileUI(); renderProjects(); renderMyProjects(); updateStats();
+});
+        });
+
+        // Search and filters
+        document.getElementById('searchProjects').addEventListener('input', (e)=>{ applyFilters() });
+        document.getElementById('filterSkills').addEventListener('change', (e)=>{ applyFilters() });
+        document.getElementById('filterDuration').addEventListener('change', (e)=>{ applyFilters() });
+
+        function applyFilters(){
+            const q = document.getElementById('searchProjects').value.toLowerCase();
+            const skill = document.getElementById('filterSkills').value;
+            const dur = document.getElementById('filterDuration').value;
+            let filtered = projects.filter(p=> (p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q) || p.skills.join(' ').toLowerCase().includes(q)) );
+            if(skill) filtered = filtered.filter(p=> p.skills.includes(skill));
+            if(dur) filtered = filtered.filter(p=> {
+                if(dur==='short') return p.duration.includes('1-3'); if(dur==='medium') return p.duration.includes('3-6'); if(dur==='long') return p.duration.includes('6+'); return true
+            });
+            renderProjects(filtered);
+        }
+
+        // Download CSV
+        document.getElementById('downloadCSV').addEventListener('click', ()=>{
+            const rows = [];
+            rows.push(['Project ID','Title','Department','Start','End','Positions','Applications','Status','Manager','Skills','KPIs']);
+            projects.forEach(p=> rows.push([p.id,p.title,p.department,p.start,p.end,p.positions,p.applications,p.status,p.manager,p.skills.join('|'),p.kpis]));
+            const csv = rows.map(r=> r.map(c=> '"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='projects_report.csv'; a.click(); URL.revokeObjectURL(url);
+        });
+
+        // small helper to show my applications
+        document.getElementById('btnMyApplications').addEventListener('click', ()=>{
+            const empId = getCurrentUserEmpId(); if(!empId){ alert('Switch role to Employee to view your applications'); return }
+            const myApps = applications.filter(a=>a.empId===empId);
+            if(myApps.length===0){ alert('No applications found for you (demo uses random EMP ids)'); return }
+            const modal = document.getElementById('projectModal'); document.getElementById('modalContent').innerHTML = `<h2>My Applications</h2><table><thead><tr><th>Project</th><th>Date</th><th>Status</th></tr></thead><tbody>${myApps.map(a=>`<tr><td>${escapeHtml((projects.find(p=>p.id===a.projectId)||{}).title || 'Unknown')}</td><td>${new Date(a.date).toLocaleString()}</td><td>${a.status}</td></tr>`).join('')}</tbody></table>`; modal.classList.add('active');
+        });
+
+        // init
+        initSkillFilters(); renderProjects(); renderMyProjects(); updateStats();
+
+        // small UX: nav tabs
+        document.querySelectorAll('.nav-tab').forEach(tab=> tab.addEventListener('click', (e)=>{
+            document.querySelectorAll('.nav-tab').forEach(t=> t.classList.remove('active'));
+            e.target.classList.add('active');
+            document.querySelectorAll('.tab-content').forEach(tc=> tc.classList.remove('active'));
+            const id = e.target.getAttribute('data-tab'); document.getElementById(id).classList.add('active');
+        }));
+
+    </script>
+</body>
+</html>

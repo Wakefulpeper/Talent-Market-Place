@@ -578,6 +578,108 @@
         transform: translateX(0);
       }
     }
+
+    /* --- AI Coach Chatbot --- */
+    #coachFab {
+      position: fixed;
+      bottom: 90px;
+      right: 24px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+      z-index: 999;
+      transition: transform 0.2s;
+    }
+
+    #coachFab:hover {
+      transform: scale(1.1);
+    }
+
+    #chatWindow {
+      position: fixed;
+      bottom: 100px;
+      right: 90px;
+      width: 350px;
+      height: 500px;
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+    }
+
+    #chatWindow.active {
+      display: flex;
+    }
+
+    .chat-header {
+      background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
+      color: #fff;
+      padding: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #fdfdfd;
+    }
+
+    .chat-msg {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      max-width: 80%;
+      line-height: 1.4;
+    }
+
+    .chat-msg.bot {
+      background: #f3f4f6;
+      border-bottom-left-radius: 2px;
+      align-self: flex-start;
+      color: #1f2937;
+    }
+
+    .chat-msg.user {
+      background: #8b5cf6;
+      color: #fff;
+      border-bottom-right-radius: 2px;
+      align-self: flex-end;
+    }
+
+    .chat-footer {
+      padding: 12px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      gap: 8px;
+      background: #fff;
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 20px;
+      border: 1px solid #e5e7eb;
+      font-size: 0.9rem;
+    }
   </style>
 </head>
 
@@ -670,8 +772,10 @@
           style="cursor:pointer; color:var(--text-muted); padding:8px;"></i>
       </div>
       <!-- Profile quick edit -->
-      <div style="padding: 0 24px; margin-top: 12px;">
+      <div style="padding: 0 24px; margin-top: 12px; display:flex; flex-direction:column; gap:8px">
         <button class="btn btn-outline" style="width:100%; font-size:0.8rem" id="btnEditProfile">Edit Profile</button>
+        <button class="btn btn-outline" style="width:100%; font-size:0.8rem" id="btnSettings"><i
+            class="fa-solid fa-cog"></i> Settings</button>
       </div>
     </aside>
 
@@ -814,7 +918,9 @@
 
         <!-- Manage View (Managers) -->
         <div id="view-manage" class="view-section">
-          <div style="margin-bottom:24px; display:flex; justify-content:flex-end">
+          <div style="margin-bottom:24px; display:flex; justify-content:flex-end; gap:12px">
+            <button class="btn btn-outline" onclick="openAiTools()"><i class="fa-solid fa-wand-magic-sparkles"></i> AI
+              Assistant</button>
             <button class="btn btn-primary" id="btnPostNew"><i class="fa-solid fa-plus"></i> Post Opportunity</button>
           </div>
 
@@ -844,6 +950,30 @@
   <!-- Toast Area -->
   <div id="toastArea"></div>
 
+  <!-- AI Coach FAB & Window -->
+  <div id="coachFab" title="AI Career Coach">
+    <i class="fa-solid fa-robot"></i>
+  </div>
+
+  <div id="chatWindow">
+    <div class="chat-header">
+      <div><i class="fa-solid fa-sparkles"></i> AI Coach</div>
+      <i class="fa-solid fa-times" style="cursor:pointer" id="closeChat"></i>
+    </div>
+    <div class="chat-body" id="chatBody">
+      <div class="chat-msg bot">Hi! I'm your AI Career Coach. How can I help you regarding your projects, skills, or
+        career growth today?</div>
+    </div>
+    <div class="chat-footer">
+      <input type="text" id="chatInput" class="chat-input" placeholder="Ask me anything..." />
+      <button class="btn btn-primary" style="padding: 0 12px; border-radius:50%" id="btnSendChat"><i
+          class="fa-solid fa-paper-plane"></i></button>
+    </div>
+  </div>
+
+  <!-- Gemini Service -->
+  <script src="gemini.js"></script>
+
   <script>
     /* ------------------------------------------------------------------
        DATA STORE & UTIL (FIREBASE)
@@ -872,6 +1002,21 @@
     const $ = id => document.getElementById(id);
     const esc = t => (t || '').replace(/</g, '&lt;');
     const now = () => new Date().toISOString().split('T')[0];
+
+    // Credit Rules Config
+    const CREDIT_RULES = {
+      project_completion: 70,
+      exposure: [
+        { id: 'mentor', label: 'Mentorship Session', pts: 20 },
+        { id: 'network', label: 'Networking Event', pts: 10 },
+        { id: 'present', label: 'Presentation/Talk', pts: 30 }
+      ],
+      education: [
+        { id: 'cert', label: 'Professional Certification', pts: 100 },
+        { id: 'course', label: 'Online Course', pts: 50 },
+        { id: 'book', label: 'Technical Book', pts: 20 }
+      ]
+    };
 
     // Data Adapter
     const DB = {
@@ -1736,6 +1881,37 @@
       }
     };
 
+    $('btnSettings').onclick = () => {
+      const currentKey = localStorage.getItem('ftm_gemini_key') || '';
+      openModal(`
+            <h3><i class="fa-solid fa-cog"></i> Settings</h3>
+             <div class="form-group">
+                <label>Gemini API Key</label>
+                <input id="set_apikey" class="form-input" type="password" value="${currentKey}" placeholder="AIzaSy...">
+                <p class="muted small" style="margin-top:4px">Your key is stored locally in your browser and never sent to our servers.</p>
+            </div>
+            <div style="text-align:right; margin-top:16px">
+                <button class="btn btn-outline" onclick="closeModal()">Close</button>
+                <button class="btn btn-primary" onclick="saveSettings()">Save Configuration</button>
+            </div>
+        `);
+    };
+
+    window.saveSettings = () => {
+      const key = $('set_apikey').value.trim();
+      if (key) {
+        localStorage.setItem('ftm_gemini_key', key);
+        showToast('API Key Saved!', 'success');
+        // Update service instance immediately
+        window.geminiService.apiKey = key;
+      } else {
+        localStorage.removeItem('ftm_gemini_key');
+        showToast('API Key Removed', 'info');
+        window.geminiService.apiKey = '';
+      }
+      closeModal();
+    };
+
     function renderAdmin() {
       // Pending Managers
       const allUsers = Object.values(users);
@@ -1889,6 +2065,158 @@
     // BOOT
     init();
 
+    /* ------------------------------------------------------------------
+       AI Features (Chatbot & Manager Tools)
+       ------------------------------------------------------------------ */
+
+    // --- Chatbot ---
+    const chatHistory = [];
+
+    $('coachFab').onclick = () => {
+      const win = $('chatWindow');
+      win.classList.toggle('active');
+      if (win.classList.contains('active')) $('chatInput').focus();
+    };
+
+    $('closeChat').onclick = () => $('chatWindow').classList.remove('active');
+
+    async function handleChat() {
+      const input = $('chatInput');
+      const txt = input.value.trim();
+      if (!txt) return;
+
+      // UI: User Msg
+      addChatMsg(txt, 'user');
+      input.value = '';
+      input.disabled = true;
+
+      try {
+        // Typing indicator
+        const typingId = addChatMsg('Thinking...', 'bot');
+
+        // Call Gemini
+        const reply = await window.geminiService.getCoachResponse(chatHistory, txt);
+
+        // Remove typing, add reply
+        const typingEl = document.querySelectorAll('.chat-msg.bot');
+        if (typingEl.length) typingEl[typingEl.length - 1].remove(); // simplistic remove
+
+        addChatMsg(reply, 'bot');
+
+        // Update History
+        chatHistory.push({ role: 'user', text: txt });
+        chatHistory.push({ role: 'model', text: reply });
+
+      } catch (e) {
+        addChatMsg("Sorry, I encountered an error.", 'bot');
+      } finally {
+        input.disabled = false;
+        input.focus();
+      }
+    }
+
+    $('btnSendChat').onclick = handleChat;
+    $('chatInput').onkeypress = (e) => { if (e.key === 'Enter') handleChat(); };
+
+    function addChatMsg(text, type) {
+      const div = document.createElement('div');
+      div.className = `chat-msg ${type}`;
+      // Basic Markdown parsing for bold/italic if wanted, for now just text
+      // simple bold fix:
+      div.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+      $('chatBody').appendChild(div);
+      $('chatBody').scrollTop = $('chatBody').scrollHeight;
+      return div;
+    }
+
+    // --- Manager AI Tools ---
+
+    window.openAiTools = () => {
+      openModal(`
+            <h3><i class="fa-solid fa-wand-magic-sparkles"></i> AI Manager Assistant</h3>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:24px">
+                <div class="card" style="margin:0; cursor:pointer; border:2px solid transparent" onclick="showAiTool('feedback')" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='transparent'">
+                    <div style="font-size:2rem; color:var(--primary); margin-bottom:12px"><i class="fa-solid fa-comments"></i></div>
+                    <h4>Refine Feedback</h4>
+                    <p class="small muted">Make your feedback more constructive and professional.</p>
+                </div>
+                <div class="card" style="margin:0; cursor:pointer; border:2px solid transparent" onclick="showAiTool('reminder')" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='transparent'">
+                    <div style="font-size:2rem; color:var(--secondary); margin-bottom:12px"><i class="fa-solid fa-bell"></i></div>
+                    <h4>Draft Reminder</h4>
+                    <p class="small muted">Generate friendly nudges for your team.</p>
+                </div>
+            </div>
+            <div style="margin-top:24px; text-align:right"><button class="btn btn-outline" onclick="closeModal()">Close</button></div>
+        `);
+    };
+
+    window.showAiTool = (tool) => {
+      if (tool === 'feedback') {
+        openModal(`
+                <h3><i class="fa-solid fa-comments"></i> Refine Feedback</h3>
+                <p class="muted small">Paste your rough notes below, and AI will polish them.</p>
+                <div class="form-group" style="margin-top:16px">
+                    <label>Rough Notes</label>
+                    <textarea id="ai_input" class="form-input" rows="5" placeholder="e.g. You were late to the meeting and your code was messy..."></textarea>
+                </div>
+                <div id="ai_result_area" style="display:none; background:#f0fdf4; padding:16px; border-radius:8px; border:1px solid #bbf7d0; margin-bottom:16px">
+                    <label style="color:#166534; font-weight:bold">Polished Version:</label>
+                    <p id="ai_output" style="margin-top:8px; white-space:pre-wrap; font-size:0.9rem"></p>
+                    <button class="small btn btn-outline" onclick="navigator.clipboard.writeText($('ai_output').innerText); showToast('Copied!')" style="margin-top:8px; background:#fff">Copy to Clipboard</button>
+                </div>
+                <div style="text-align:right">
+                    <button class="btn btn-outline" onclick="openAiTools()">Back</button>
+                    <button class="btn btn-primary" onclick="runAiGen('feedback')">Polite-ify!</button>
+                </div>
+            `);
+      } else if (tool === 'reminder') {
+        openModal(`
+                <h3><i class="fa-solid fa-bell"></i> Draft Reminder</h3>
+                <p class="muted small">Who is this for and what is it about?</p>
+                <div class="form-group" style="margin-top:16px">
+                    <label>Context</label>
+                    <input id="ai_input" class="form-input" placeholder="e.g. Associate hasn't submitted timesheet">
+                </div>
+                <div id="ai_result_area" style="display:none; background:#eff6ff; padding:16px; border-radius:8px; border:1px solid #bfdbfe; margin-bottom:16px">
+                    <label style="color:#1e40af; font-weight:bold">Draft Message:</label>
+                    <p id="ai_output" style="margin-top:8px; white-space:pre-wrap; font-size:0.9rem"></p>
+                    <button class="small btn btn-outline" onclick="navigator.clipboard.writeText($('ai_output').innerText); showToast('Copied!')" style="margin-top:8px; background:#fff">Copy to Clipboard</button>
+                </div>
+                <div style="text-align:right">
+                    <button class="btn btn-outline" onclick="openAiTools()">Back</button>
+                    <button class="btn btn-primary" onclick="runAiGen('reminder')">Generate</button>
+                </div>
+            `);
+      }
+    };
+
+    window.runAiGen = async (type) => {
+      const input = $('ai_input').value;
+      if (!input) return showToast('Please enter some text', 'error');
+
+      const btn = document.querySelector('.btn-primary'); // risky selector if multiple, but inside modal it's fine usually
+      const originText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...';
+
+      try {
+        let res = '';
+        if (type === 'feedback') {
+          res = await window.geminiService.refineFeedback(input);
+        } else {
+          res = await window.geminiService.generateReminder(input);
+        }
+
+        $('ai_result_area').style.display = 'block';
+        $('ai_output').innerHTML = res.replace(/\n/g, '<br>'); // simple formatting
+
+      } catch (e) {
+        showToast('AI Error: ' + e.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originText;
+      }
+    };
   </script>
 </body>
 
